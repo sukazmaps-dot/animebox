@@ -26,6 +26,7 @@ const FALLBACK = '/anime-placeholder.svg';
 
 type AnimeImageCascadeProps = {
   sources?: string[];
+  malId?: number | null;
   alt?: string;
   className?: string;
   loading?: 'lazy' | 'eager';
@@ -38,6 +39,7 @@ type AnimeImageCascadeProps = {
 
 export default function AnimeImageCascade({
   sources = [],
+  malId,
   alt = 'Аниме',
   className = '',
   loading = 'eager',
@@ -56,10 +58,13 @@ export default function AnimeImageCascade({
             quality,
             format,
           }),
+          ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
+            ? [`/api/jikan/anime/${malId}/poster`]
+            : []),
           FALLBACK,
         ]),
       ),
-    [format, preset, quality, sources],
+    [format, malId, preset, quality, sources],
   );
 
   const mediaSrcSet = useMemo(
@@ -146,7 +151,7 @@ export default function AnimeImageCascade({
   }, [candidatesKey, candidates, current, generation, goToNextSource, isCurrentAttempt]);
   const visibleLoading = useVisibleImageRecovery({hostRef, active: !loaded && !isFallback,
     passKey: `${candidatesKey}:${retryCount}`, attemptKey: `${current}:${generation}`,
-    timeoutMs: current.startsWith('/api/image?') ? 9_500 : 8_500, onTimeout: handleTimeout});
+    timeoutMs: current.startsWith('/api/jikan/') ? 14_000 : current.startsWith('/api/image?') ? 9_500 : 8_500, onTimeout: handleTimeout});
   const nativeLoading = loading === 'lazy' && visibleLoading ? 'eager' : loading;
 
   // A failed edge response may be cached for ~15 seconds. One delayed retry
