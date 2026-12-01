@@ -35,6 +35,27 @@ const parseSet = value => value.split(', ').map(entry => {
   return { url: new URL(raw), width };
 });
 const candidates = service.getImageCandidates(poster, 'compact', { preset: 'card', quality: 70 });
+const candidateSourceHost = candidate => {
+  const url = new URL(candidate, 'https://youranimebox.com');
+  const source = url.searchParams.get('url');
+  return source ? new URL(source).hostname : url.hostname;
+};
+const jikan = '/api/jikan/anime/20/poster';
+const recovery = service.buildImageRecoveryChain(candidates, [jikan]);
+const shikimoriIndex = recovery.findIndex(candidate => candidateSourceHost(candidate).endsWith('shikimori.io'));
+const jikanIndex = recovery.indexOf(jikan);
+const sameAniListProxyIndex = recovery.findIndex(candidate =>
+  candidate.startsWith('/api/image?') && candidateSourceHost(candidate).endsWith('anilist.co'));
+assert.ok(shikimoriIndex >= 0 && shikimoriIndex < jikanIndex);
+assert.ok(jikanIndex >= 0 && jikanIndex < sameAniListProxyIndex);
+const anilistOnly = service.buildImageRecoveryChain(
+  service.getImageCandidates({ extraLarge: 'https://s4.anilist.co/only.jpg' }, 'compact', { preset: 'card' }),
+  [jikan],
+);
+assert.ok(anilistOnly.indexOf(jikan) < anilistOnly.findIndex(candidate =>
+  candidate.startsWith('/api/image?') && candidateSourceHost(candidate).endsWith('anilist.co')));
+assert.equal(service.buildImageRecoveryChain(candidates).includes(jikan), false);
+
 assert.equal(new URL(candidates[0]).searchParams.get('url'), poster.extraLarge);
 assert.equal(new URL(candidates[1]).origin, 'https://ru-media.test');
 const cardSet = parseSet(service.getImageMediaSrcSet(poster, 'compact', 'card', 70));
@@ -139,7 +160,8 @@ async function mounted(file, props) {
   }
   await act(async () => img().props.onError());
   assert.ok(img().props.src.startsWith('/api/image?'), 'same best-original recovery stays server-side');
-  assert.equal(new URL(img().props.src, 'https://youranimebox.com').searchParams.get('url'), poster.extraLarge);
+  assert.equal(new URL(img().props.src, 'https://youranimebox.com').searchParams.get('url'), poster.fallbackUrls[0],
+    'an independent known poster must precede a retry against AniList');
   assert.equal(new URL(img().props.src, 'https://youranimebox.com').searchParams.get('optimize'), 'webp');
   assert.equal(img().props.srcSet, undefined);
   assert.equal(tree.root.findAllByType('source').length, 0, 'picture cannot revive failed primary on raw/proxy recovery');
@@ -159,6 +181,31 @@ async function mounted(file, props) {
     quality: 70, sizes: '180px', loading: 'lazy', format: 'auto' });
   await mounted('components/AnimeImageCascade.tsx', { sources: [poster.extraLarge, ...poster.fallbackUrls],
     quality: 80, sizes: '180px', loading: 'lazy', preset: 'large' });
+
+  async function verifyJikanFallback(file) {
+    const Component = load(file, {
+      '@/lib/image-service': service,
+      '@/lib/media-warmup-client': { observeNearViewportMedia: () => () => {} },
+      '@/lib/media-edge-health-client': health,
+    }).default;
+    const input = file.endsWith('AnimeImage.tsx')
+      ? { image: { extraLarge: 'https://s4.anilist.co/only.jpg' }, malId: 20, loading: 'eager' }
+      : { sources: ['https://s4.anilist.co/only.jpg'], malId: 20, loading: 'eager' };
+    let fallbackTree;
+    await act(async () => { fallbackTree = create(React.createElement(Component, input), {
+      createNodeMock: element => element.type === 'img' ? { complete: false }
+        : { getBoundingClientRect: () => ({ top: 10, bottom: 200, left: 10, right: 200 }) },
+    }); });
+    const currentImage = () => fallbackTree.root.findByType('img');
+    assert.ok(currentImage().props.src.startsWith('https://media.youranimebox.com/'));
+    await act(async () => currentImage().props.onError());
+    assert.ok(currentImage().props.src.startsWith('https://ru-media.test/'));
+    await act(async () => currentImage().props.onError());
+    assert.equal(currentImage().props.src, '/api/jikan/anime/20/poster');
+    await act(async () => fallbackTree.unmount());
+  }
+  await verifyJikanFallback('components/AnimeImage.tsx');
+  await verifyJikanFallback('components/AnimeImageCascade.tsx');
 
   // The detail-poster retry remains finite after the state consolidation.
   // Use timers controlled by the fixture, without waiting 16 real seconds.
@@ -218,5 +265,7 @@ async function mounted(file, props) {
   for (const file of ['components/AnimeCard.tsx', 'components/SmartRecommendationCard.tsx']) {
     assert.match(fs.readFileSync(file, 'utf8'), /quality=\{70\}/, 'visible cards use the canonical q70 variant');
   }
-  console.log('PASS poster fidelity: DPR originals, tiny budget, real fallback srcsets, format routing and shared nested-scroll warmup.');
+  const recoveryPolicy = fs.readFileSync('lib/use-visible-image-recovery.ts', 'utf8');
+  assert.match(recoveryPolicy, /VISIBLE_IMAGE_PASS_BUDGET_MS = 32_000/);
+  console.log('PASS poster fidelity: independent-provider ordering, Jikan fallback, DPR originals, fallback srcsets and shared nested-scroll warmup.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

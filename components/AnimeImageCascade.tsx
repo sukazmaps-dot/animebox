@@ -12,6 +12,7 @@ import {
 
 import {
   buildImageCandidateChain,
+  buildImageRecoveryChain,
   getRawImageMediaSrcSet,
   getImageCandidateMediaSrcSet,
 } from '@/lib/image-service';
@@ -50,20 +51,15 @@ export default function AnimeImageCascade({
   format = 'webp',
 }: AnimeImageCascadeProps) {
   const candidates = useMemo<string[]>(
-    () =>
-      Array.from(
-        new Set([
-          ...buildImageCandidateChain(sources, {
-            preset,
-            quality,
-            format,
-          }).filter(candidate => candidate !== FALLBACK),
-          ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
-            ? [`/api/jikan/anime/${malId}/poster`]
-            : []),
-          FALLBACK,
-        ]),
-      ),
+    () => {
+      const validMalId = typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0;
+      const candidates = buildImageCandidateChain(sources, { preset, quality, format })
+        .filter(candidate => candidate !== FALLBACK);
+      return Array.from(new Set([
+        ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime/${malId}/poster`] : []),
+        FALLBACK,
+      ]));
+    },
     [format, malId, preset, quality, sources],
   );
 

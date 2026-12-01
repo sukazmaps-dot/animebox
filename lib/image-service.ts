@@ -4,6 +4,8 @@ import {
   buildAnimeBoxMediaDefaultVariant,
   buildAnimeBoxMediaSrcSet,
   buildMediaCandidateSrcSet,
+  getPrimaryMediaOrigin,
+  getRuMediaOrigin,
   type MediaImageFormat,
   type MediaImagePreset,
 } from '@/lib/media-delivery';
@@ -221,6 +223,66 @@ export function buildImageCandidateChain(
   result.push(...local.slice(0, 2));
 
   return Array.from(new Set(result));
+}
+
+/**
+ * Order poster recovery by upstream independence, not by URL count.
+ * Media-edge variants for the primary source stay first; already-known
+ * alternate providers are next; reserved fallbacks (Jikan/MAL) get a
+ * guaranteed slot before retrying the same provider through /api/image or
+ * the browser. This prevents several copies of one blocked CDN from
+ * consuming the whole visible-image recovery budget.
+ */
+function imageProviderKey(candidate: string): string | null {
+  try {
+    const url = new URL(candidate, 'https://youranimebox.com');
+    const wrappedSource = url.searchParams.get('url');
+    const source = wrappedSource ? new URL(wrappedSource) : url;
+    if (source.protocol !== 'https:' && source.protocol !== 'http:') return null;
+    const host = source.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'anilist.co' || host.endsWith('.anilist.co')) return 'anilist';
+    if (['shikimori.io', 'shikimori.me', 'shikimori.one'].some(
+      domain => host === domain || host.endsWith(`.${domain}`),
+    )) return 'shikimori';
+    if (host === 'myanimelist.net' || host.endsWith('.myanimelist.net')) return 'myanimelist';
+    if (host === 'jikan.moe' || host.endsWith('.jikan.moe')) return 'jikan';
+    return host;
+  } catch { return null; }
+}
+
+function isConfiguredMediaCandidate(candidate: string): boolean {
+  try {
+    const url = new URL(candidate, 'https://youranimebox.com');
+    const origins = [getPrimaryMediaOrigin(), getRuMediaOrigin()];
+    return url.pathname === '/image' && origins.includes(url.origin);
+  } catch { return false; }
+}
+
+function isLocalImageCandidate(candidate: string): boolean {
+  return candidate.startsWith('/') && !candidate.startsWith('/api/image?');
+}
+
+export function buildImageRecoveryChain(
+  candidates: Array<string | null | undefined>,
+  reservedFallbacks: Array<string | null | undefined> = [],
+): string[] {
+  const unique = (values: Array<string | null | undefined>) =>
+    Array.from(new Set(values.filter((value): value is string => Boolean(value))));
+  const existing = unique(candidates);
+  const media = existing.filter(isConfiguredMediaCandidate);
+  const local = existing.filter(isLocalImageCandidate);
+  const remote = existing.filter(value => !local.includes(value) && !media.includes(value));
+  const primaryProvider = imageProviderKey(media[0] ?? remote[0] ?? '');
+  const independent = remote.filter(value => {
+    const provider = imageProviderKey(value);
+    return Boolean(provider && primaryProvider && provider !== primaryProvider);
+  });
+  const sameProvider = remote.filter(value => {
+    const provider = imageProviderKey(value);
+    return Boolean(provider && primaryProvider && provider === primaryProvider);
+  });
+  const unclassified = remote.filter(value => !imageProviderKey(value));
+  return unique([...media, ...independent, ...reservedFallbacks, ...sameProvider, ...unclassified, ...local]);
 }
 
 export type ImageCandidatePreference = 'quality' | 'compact';

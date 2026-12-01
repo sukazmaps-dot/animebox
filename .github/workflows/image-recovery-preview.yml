@@ -1,0 +1,41 @@
+name: Image Recovery Preview Checks
+on:
+  push:
+    branches: [cloudflare/image-fallback-priority]
+  pull_request:
+    branches: [cloudflare/opennext-preview]
+    paths:
+      - 'components/AnimeImage.tsx'
+      - 'components/AnimeImageCascade.tsx'
+      - 'lib/image-service.ts'
+      - 'lib/use-visible-image-recovery.ts'
+      - 'tests/poster-*.cjs'
+      - 'tests/cloudflare-bindings-preserved.cjs'
+      - 'wrangler.jsonc'
+      - 'package.json'
+      - '.github/workflows/image-recovery-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: image-recovery-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  image-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Poster fallback and timing regression
+        run: npm run poster-reliability:check
+      - name: Image delivery contract
+        run: npm run image-delivery:check
+      - name: Cloudflare vars and bindings preservation
+        run: npm run cloudflare-bindings:check
+      - name: TypeScript lint
+        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx lib/use-visible-image-recovery.ts
