@@ -37,6 +37,7 @@ export default function HomeTonightArtwork({ anime, preview = false }: { anime: 
   return <>
     <div className={styles.artwork} data-hero-art={kind} aria-hidden="true" style={{ '--hero-focus': mobileHeroObjectPosition(anime) } as CSSProperties}>
       <AnimeImage image={useArtwork ? { extraLarge: artwork } : poster}
+        malId={anime.idMal ?? anime.mal_id}
         alt="" loading="eager" fetchPriority="high" preset={useArtwork ? 'hero' : 'large'} quality={80}
         sizes={useArtwork ? '(max-width: 768px) 100vw, (max-width: 1600px) 70vw, 1000px' : posterSizes}
         onStateChange={state => {
@@ -48,7 +49,7 @@ export default function HomeTonightArtwork({ anime, preview = false }: { anime: 
       <span className={styles.shade} />
     </div>
     {showAmbient && <div className={styles.posterAtmosphere} data-poster-atmosphere data-ready={ambientLoaded ? 'true' : 'false'} aria-hidden="true">
-      <AnimeImage image={poster} alt="" loading="lazy" fetchPriority="low"
+      <AnimeImage image={poster} malId={anime.idMal ?? anime.mal_id} alt="" loading="lazy" fetchPriority="low"
         preset="large" quality={80} sizes={posterSizes}
         onStateChange={state => setAmbientLoaded(previous => previous === (state === 'loaded') ? previous : state === 'loaded')}
         containerClassName={styles.posterAtmosphereHost} className={styles.posterAtmosphereImage} />
