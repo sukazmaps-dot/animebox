@@ -545,6 +545,7 @@ export default function SmartRecommendationCard({
         <div className="smart-card__poster">
           <AnimeImage
             image={mergeAnimeImageSources(anime.coverImage, anime.image)}
+            malId={anime.idMal ?? anime.mal_id}
             alt={title}
             englishName={anime.title?.english || anime.title?.romaji}
             className="smart-card__image"
