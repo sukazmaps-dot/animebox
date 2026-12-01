@@ -28,10 +28,13 @@ const memoryById = new Map<number, Row>();
 const memoryBySlug = new Map<string, Row>();
 
 function usesStatelessRegistry(): boolean {
-  // Vercel functions do not provide a shared persistent filesystem.
-  // When no external/persistent path is configured, use deterministic slugs
-  // and keep only request-instance metadata in memory instead of crashing.
-  return Boolean(process.env.VERCEL && !process.env.ANIMEBOX_DB_PATH);
+  // Cloudflare Workers have no writable SQLite route registry. Stable slugs
+  // carry the AniList ID, while legacy slugs are recovered from Supabase.
+  // Vercel also uses deterministic slugs when no persistent DB path is set.
+  return (
+    process.env.ANIMEBOX_RUNTIME === 'cloudflare' ||
+    Boolean(process.env.VERCEL && !process.env.ANIMEBOX_DB_PATH)
+  );
 }
 
 function db(): Database {
