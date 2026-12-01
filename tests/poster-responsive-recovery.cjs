@@ -55,6 +55,19 @@ const anilistOnly = service.buildImageRecoveryChain(
 assert.ok(anilistOnly.indexOf(jikan) < anilistOnly.findIndex(candidate =>
   candidate.startsWith('/api/image?') && candidateSourceHost(candidate).endsWith('anilist.co')));
 assert.equal(service.buildImageRecoveryChain(candidates).includes(jikan), false);
+const shikimoriBackup = '/api/image?' + new URLSearchParams({url:'https://shikimori.io/one.jpg',fallback:'error'});
+const malBackup = '/api/image?' + new URLSearchParams({url:'https://cdn.myanimelist.net/two.jpg',fallback:'error'});
+const boundedRecovery = service.buildImageRecoveryChain([
+  `https://media.youranimebox.com/image?${new URLSearchParams({url:'https://s4.anilist.co/one.jpg'})}`,
+  `https://ru-media.test/image?${new URLSearchParams({url:'https://s4.anilist.co/one.jpg'})}`,
+  shikimoriBackup,
+  malBackup,
+  '/api/image?' + new URLSearchParams({url:'https://s4.anilist.co/one.jpg',fallback:'error'}),
+], [jikan]);
+assert.equal(boundedRecovery.indexOf(jikan), 3,
+  'one independent image source gets a chance, then Jikan is guaranteed before further provider retries');
+assert.ok(boundedRecovery.indexOf(malBackup) > boundedRecovery.indexOf(jikan));
+
 
 assert.equal(new URL(candidates[0]).searchParams.get('url'), poster.extraLarge);
 assert.equal(new URL(candidates[1]).origin, 'https://ru-media.test');

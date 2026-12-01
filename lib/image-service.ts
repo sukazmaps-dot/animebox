@@ -282,7 +282,23 @@ export function buildImageRecoveryChain(
     return Boolean(provider && primaryProvider && provider === primaryProvider);
   });
   const unclassified = remote.filter(value => !imageProviderKey(value));
-  return unique([...media, ...independent, ...reservedFallbacks, ...sameProvider, ...unclassified, ...local]);
+
+  // Spend the pre-Jikan budget on no more than one best independent remote.
+  // Media edge gets at most its two configured origins; one independent
+  // provider and Jikan then have deterministic room inside the 40s pass.
+  const primaryMedia = media.slice(0, 2);
+  const primaryIndependent = independent.slice(0, 1);
+  const remainingIndependent = independent.slice(1);
+
+  return unique([
+    ...primaryMedia,
+    ...primaryIndependent,
+    ...reservedFallbacks,
+    ...remainingIndependent,
+    ...sameProvider,
+    ...unclassified,
+    ...local,
+  ]);
 }
 
 export type ImageCandidatePreference = 'quality' | 'compact';
