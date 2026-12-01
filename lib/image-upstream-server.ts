@@ -27,6 +27,18 @@ export function isPublicImageAddress(address: string): boolean {
  * No preflight DNS/fetch gap, proxy env routing, redirect following, or second
  * resolution of a previously approved address. TLS still checks the hostname. */
 export function fetchImageUpstream(url: URL, init: {headers: HeadersInit; signal: AbortSignal}): Promise<Response> {
+  if (process.env.ANIMEBOX_RUNTIME === 'cloudflare') {
+    // Workers own DNS resolution and do not expose Node's custom dns.lookup
+    // socket hook. The caller has already enforced HTTPS + host allowlisting,
+    // validates each redirect manually, and applies the shared request deadline.
+    return fetch(url, {
+      method: 'GET',
+      headers: init.headers,
+      signal: init.signal,
+      redirect: 'manual',
+    });
+  }
+
   return new Promise((resolve, reject) => {
     const req = request(url, {
       method: 'GET', headers: Object.fromEntries(new Headers(init.headers)), signal: init.signal,
