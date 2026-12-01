@@ -147,7 +147,9 @@ export default function AnimeImageCascade({
   }, [candidatesKey, candidates, current, generation, goToNextSource, isCurrentAttempt]);
   const visibleLoading = useVisibleImageRecovery({hostRef, active: !loaded && !isFallback,
     passKey: `${candidatesKey}:${retryCount}`, attemptKey: `${current}:${generation}`,
-    timeoutMs: current.startsWith('/api/jikan/') ? 14_000 : current.startsWith('/api/image?') ? 9_500 : 8_500, onTimeout: handleTimeout});
+    timeoutMs: current.startsWith('/api/jikan/') ? 14_000
+      : current.startsWith('/api/image?') ? 9_500
+        : index === 0 ? 6_500 : 7_500, onTimeout: handleTimeout});
   const nativeLoading = loading === 'lazy' && visibleLoading ? 'eager' : loading;
 
   // A failed edge response may be cached for ~15 seconds. One delayed retry

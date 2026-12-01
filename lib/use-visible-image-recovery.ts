@@ -4,10 +4,11 @@ import {useEffect, useRef, useState, useSyncExternalStore, type RefObject} from 
 import {observeVisibleViewportMedia} from '@/lib/media-warmup-client';
 
 // Total foreground time for one bounded pass through the source chain.
-// Reserve room for a 6.5s media attempt, one 9.5s independent proxy attempt,
-// and Jikan's 4s lookup plus the image proxy's 8s upstream limit.
+// Reserve room for a 6.5s primary media attempt, a 7.5s secondary edge attempt, and one 9.5s
+// independent proxy attempt before Jikan's 4s lookup plus the image proxy's
+// 8s upstream limit.
 // Background tabs and off-screen native-lazy images do not consume this budget.
-export const VISIBLE_IMAGE_PASS_BUDGET_MS = 32_000;
+export const VISIBLE_IMAGE_PASS_BUDGET_MS = 40_000;
 
 const noSubscription = () => () => {};
 const clientSnapshot = () => true;

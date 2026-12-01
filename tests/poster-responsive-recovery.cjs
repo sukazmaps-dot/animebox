@@ -266,6 +266,6 @@ async function mounted(file, props) {
     assert.match(fs.readFileSync(file, 'utf8'), /quality=\{70\}/, 'visible cards use the canonical q70 variant');
   }
   const recoveryPolicy = fs.readFileSync('lib/use-visible-image-recovery.ts', 'utf8');
-  assert.match(recoveryPolicy, /VISIBLE_IMAGE_PASS_BUDGET_MS = 32_000/);
+  assert.match(recoveryPolicy, /VISIBLE_IMAGE_PASS_BUDGET_MS = 40_000/);
   console.log('PASS poster fidelity: independent-provider ordering, Jikan fallback, DPR originals, fallback srcsets and shared nested-scroll warmup.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

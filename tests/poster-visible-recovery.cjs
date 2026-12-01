@@ -94,7 +94,7 @@ async function unmount() {await act(async()=>tree.unmount());assert.equal(timers
   assert.equal(host().props['data-image-last-failure-reason'],'timeout');
   await advance(9_500);assert.equal(image().props.src,direct);
   await advance(7_500);assert.equal(image().props.src,alternate);
-  await advance(7_500);assert.equal(state(),'fallback','one pass is capped by the expanded 32-second visible foreground budget');
+  await advance(7_500);assert.equal(state(),'fallback','one pass is capped by the expanded 40-second visible foreground budget');
   assert.equal(host().props['data-image-request-state'],'exhausted');
   await unmount();
 
