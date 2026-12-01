@@ -501,7 +501,7 @@ export default async function AnimePage({
             </div>
           )}
           <div className={layout.poster} aria-label="Обложка тайтла">
-            <AnimeImageCascade sources={posterSources} alt={seoIdentity.pageHeading}
+            <AnimeImageCascade sources={posterSources} malId={malId} alt={seoIdentity.pageHeading}
               loading="eager" fetchPriority="high" preset="large" format="auto" quality={80}
               sizes="(max-width: 767px) 120px, 220px" />
           </div>
