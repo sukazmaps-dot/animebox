@@ -45,3 +45,6 @@ next-env.d.ts
 .data/
 
 /artifacts/css-inventory/
+
+# OpenNext Cloudflare build output
+.open-next/
