@@ -72,6 +72,25 @@ const req = (name, signal) => ({nextUrl: new URL('https://example.test/api/image
   url: name.startsWith('http') ? name : 'https://s4.anilist.co/' + name, fallback: 'error',
 })), signal});
 async function imageChecks() {
+  // Cloudflare Workers cannot load the optional native sharp optimizer.
+  // A request carrying optimize=webp must still serve its validated original.
+  const previousRuntime = process.env.ANIMEBOX_RUNTIME;
+  try {
+    process.env.ANIMEBOX_RUNTIME = 'cloudflare';
+    const cloudflareRoute = imageRoute(async () => new Response('original', {
+      headers: {'content-type': 'image/jpeg', 'content-length': '8'},
+    }));
+    const optimizedRequest = req('cloudflare-optimized');
+    optimizedRequest.nextUrl.searchParams.set('optimize', 'webp');
+    const cloudflareImage = await cloudflareRoute.GET(optimizedRequest);
+    assert.equal(cloudflareImage.status, 200);
+    assert.equal(cloudflareImage.headers.get('content-type'), 'image/jpeg');
+    assert.equal(await cloudflareImage.text(), 'original');
+  } finally {
+    if (previousRuntime === undefined) delete process.env.ANIMEBOX_RUNTIME;
+    else process.env.ANIMEBOX_RUNTIME = previousRuntime;
+  }
+
   let calls = 0, active = 0, peak = 0;
   const route = imageRoute(async (_, init) => {
     assert(init.signal); calls++; active++; peak = Math.max(peak, active);
