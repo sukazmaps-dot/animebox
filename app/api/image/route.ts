@@ -376,7 +376,13 @@ export async function GET(
       return imageWork.run(deadline, () => loadBufferedImage(sourceUrl, deadline));
     }, request.signal);
     if (!image.bytes) return placeholder(image.error, image.attempts, strict);
-    const optimized = request.nextUrl.searchParams.get('optimize') === 'webp'
+    // The optional relay optimizer uses native sharp/Node APIs. Cloudflare
+    // Workers must return the validated original instead of importing it at
+    // request time; Railway keeps the existing bounded WebP optimization.
+    const shouldOptimize =
+      request.nextUrl.searchParams.get('optimize') === 'webp' &&
+      process.env.ANIMEBOX_RUNTIME !== 'cloudflare';
+    const optimized = shouldOptimize
       ? await (await import('@/lib/image-relay-optimize')).optimizeRelayImage(
           sourceUrl.toString(), { bytes: image.bytes, contentType: image.contentType }, request.signal,
         )
