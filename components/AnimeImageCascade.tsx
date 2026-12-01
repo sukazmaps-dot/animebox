@@ -57,7 +57,7 @@ export default function AnimeImageCascade({
             preset,
             quality,
             format,
-          }),
+          }).filter(candidate => candidate !== FALLBACK),
           ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
             ? [`/api/jikan/anime/${malId}/poster`]
             : []),
