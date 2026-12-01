@@ -45,6 +45,7 @@ const FALLBACK = '/brand/brand-mark.webp';
 const PRIMARY_MEDIA_TIMEOUT_MS = 6_500;
 const FALLBACK_SOURCE_TIMEOUT_MS = 7_500;
 const PROXY_SOURCE_TIMEOUT_MS = 9_500;
+const JIKAN_FALLBACK_TIMEOUT_MS = 14_000;
 const TRANSIENT_RETRY_MIN_DELAY_MS = 20_000;
 const TRANSIENT_RETRY_MAX_DELAY_MS = 45_000;
 const TRANSIENT_RETRY_LIMIT = 2;
@@ -53,6 +54,7 @@ export type AnimeImageLoadState = 'loading' | 'loaded' | 'fallback';
 
 type Props = {
   image?: ImageData | null;
+  malId?: number | null;
   alt?: string | null;
   englishName?: string | null;
   className?: string;
@@ -104,6 +106,7 @@ function firstUsableSourceIndex(
 }
 
 function sourceTimeoutMs(source: string, sourceIndex: number) {
+  if (source.startsWith('/api/jikan/')) return JIKAN_FALLBACK_TIMEOUT_MS;
   if (source.startsWith('/api/image?')) {
     // /api/image can legitimately wait up to 8 seconds for its upstream.
     return PROXY_SOURCE_TIMEOUT_MS;
@@ -116,6 +119,7 @@ function sourceTimeoutMs(source: string, sourceIndex: number) {
 
 export default function AnimeImage({
   image,
+  malId,
   alt,
   englishName,
   className = '',
@@ -149,6 +153,9 @@ export default function AnimeImage({
             quality,
             format,
           }),
+          ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
+            ? [`/api/jikan/anime/${malId}/poster`]
+            : []),
           FALLBACK,
         ]),
       ),
@@ -156,6 +163,7 @@ export default function AnimeImage({
       effectivePreset,
       format,
       image,
+      malId,
       quality,
       sourcePreference,
     ],
