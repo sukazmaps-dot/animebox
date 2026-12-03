@@ -616,6 +616,17 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  if (!isCronAuthorized(request)) return unauthorizedCronResponse(request);
-  return POST(request);
+  if (isCronAuthorized(request)) {
+    return POST(request);
+  }
+
+  return Response.json(
+    {
+      ok: true,
+      service: 'animebox-episode-notifications',
+      scheduler: 'supabase-cron',
+      method: 'POST',
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
