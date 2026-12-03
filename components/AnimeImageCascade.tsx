@@ -56,7 +56,7 @@ export default function AnimeImageCascade({
       const candidates = buildImageCandidateChain(sources, { preset, quality, format })
         .filter(candidate => candidate !== FALLBACK);
       return Array.from(new Set([
-        ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime/${malId}/poster`] : []),
+        ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime?malId=${malId}&format=image`] : []),
         FALLBACK,
       ]));
     },
