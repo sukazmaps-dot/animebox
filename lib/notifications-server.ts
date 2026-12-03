@@ -168,26 +168,39 @@ export async function sendTelegramMessage(options: {
       }
     : undefined;
 
-  const response = await fetch(
-    `https://api.telegram.org/bot${token}/sendMessage`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+  let response: Response;
+  let payload: TelegramSendResult;
+  try {
+    response = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8_000),
+        body: JSON.stringify({
+          chat_id: options.chatId,
+          text: options.text,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          reply_markup: replyMarkup,
+        }),
       },
-      cache: 'no-store',
-      body: JSON.stringify({
-        chat_id: options.chatId,
-        text: options.text,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: replyMarkup,
-      }),
-    },
-  );
-
-  const payload = (await response.json().catch(() => ({}))) as TelegramSendResult;
+    );
+    payload = (await response.json()) as TelegramSendResult;
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+    throw new NotificationError(
+      timedOut ? 504 : 502,
+      timedOut ? 'telegram_timeout' : 'telegram_network_error',
+      timedOut
+        ? 'Telegram не подтвердил отправку за отведённое время; результат неизвестен.'
+        : 'Не удалось получить подтверждение Telegram; результат отправки неизвестен.',
+    );
+  }
 
   if (!response.ok || !payload.ok) {
     const description = payload.description ?? `Telegram HTTP ${response.status}`;
