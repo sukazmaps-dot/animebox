@@ -510,7 +510,11 @@ export async function POST(request: Request) {
             buttonText: `▶ Смотреть ${schedule.episode} серию`,
           });
 
-          const { error } = await admin
+          // Telegram has accepted the message at this point. Count the external
+          // delivery before persisting it, and never turn a DB write failure into
+          // a Telegram send failure (which could cause a duplicate on the next run).
+          sent += 1;
+          const { error: deliveryPersistError } = await admin
             .from('notification_deliveries')
             .update({
               status: 'sent',
@@ -520,8 +524,15 @@ export async function POST(request: Request) {
             })
             .eq('id', deliveryId);
 
-          if (error) throw error;
-          sent += 1;
+          if (deliveryPersistError) {
+            failed += 1;
+            console.error('[Episode notifications] Telegram accepted but delivery state could not be saved:', {
+              userId: subscription.user_id,
+              animeId: subscription.anime_id,
+              episode: schedule.episode,
+              code: 'delivery_state_persist_failed',
+            });
+          }
         } catch (error) {
           failed += 1;
 
