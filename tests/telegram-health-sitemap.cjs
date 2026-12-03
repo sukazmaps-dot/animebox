@@ -52,6 +52,28 @@ const route = compile('app/api/admin/telegram/health/route.ts', {
   assert.equal(diagnosticsJson.includes('cloudflare-cron-secret-value'), false);
   assert.equal(diagnosticsJson.includes('present-but-not-logged'), false);
 
+  // A persisted green row is not healthy when the five-minute cron has gone stale.
+  let healthRow = {
+    status: 'ok', last_run_at: new Date(Date.now() - 16 * 60 * 1000).toISOString(),
+    last_success_at: new Date(Date.now() - 16 * 60 * 1000).toISOString(),
+    last_error_at: null, checked: 12, matched: 2, sent: 2, failed: 0, skipped: 10,
+    player_available: 2, waiting_for_player: 0, availability_unknown: 0, duration_ms: 250, last_error_code: null,
+  };
+  const healthModule = compile('lib/notifications-server.ts', {
+    'server-only': {},
+    '@/lib/env/server': { optionalServerSecret: () => null },
+    '@/lib/community-server': { ApiError: class ApiError extends Error {} },
+    '@/lib/supabase/server': { createClient: async () => ({}) },
+    '@/lib/supabase/admin': { createSupabaseAdmin: () => ({ from: table => {
+      assert.equal(table, 'notification_service_health');
+      const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: healthRow, error: null }) };
+      return builder;
+    } }) },
+  });
+  assert.equal((await healthModule.getNotificationServiceHealth()).status, 'unknown');
+  healthRow = { ...healthRow, last_run_at: new Date().toISOString() };
+  assert.equal((await healthModule.getNotificationServiceHealth()).status, 'ok');
+
   const ready = await diagnoseTelegramWebhook({token,secret,fetchImpl,now});
   assert.equal(ready.state,'ready'); assert.equal(ready.secretRegistrationVerified,false);
   assert.ok(!JSON.stringify(ready).includes(token) && !JSON.stringify(ready).includes(secret));
