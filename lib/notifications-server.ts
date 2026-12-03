@@ -290,16 +290,14 @@ export async function getNotificationServiceHealth(): Promise<NotificationServic
     lastRunTimestamp > Date.now() + 60_000 ||
     Date.now() - lastRunTimestamp > 15 * 60 * 1000;
 
+  const status: NotificationServiceHealth['status'] =
+    !healthIsStale &&
+    (data?.status === 'ok' || data?.status === 'degraded' || data?.status === 'failed')
+      ? data.status
+      : 'unknown';
+
   return {
-    status:
-      healthIsStale
-        ? 'unknown'
-        :
-      data?.status === 'ok' ||
-      data?.status === 'degraded' ||
-      data?.status === 'failed'
-        ? data.status
-        : 'unknown',
+    status,
     lastRunAt: data?.last_run_at ?? null,
     lastSuccessAt: data?.last_success_at ?? null,
     lastErrorAt: data?.last_error_at ?? null,
