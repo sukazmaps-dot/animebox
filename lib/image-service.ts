@@ -287,7 +287,11 @@ export function buildImageRecoveryChain(
   // Media edge gets at most its two configured origins; one independent
   // provider and Jikan then have deterministic room inside the 40s pass.
   const primaryMedia = media.slice(0, 2);
-  const primaryIndependent = independent.slice(0, 1);
+  const primaryIndependent = independent.slice(0, 1).map(candidate =>
+    candidate.startsWith('/api/image?')
+      ? optimizeRecoveryProxy(candidate) ?? candidate
+      : candidate,
+  );
   const remainingIndependent = independent.slice(1);
 
   return unique([
