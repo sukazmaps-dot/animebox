@@ -40,7 +40,7 @@ const candidateSourceHost = candidate => {
   const source = url.searchParams.get('url');
   return source ? new URL(source).hostname : url.hostname;
 };
-const jikan = '/api/jikan/anime/20/poster';
+const jikan = '/api/jikan/anime?malId=20&format=image';
 const recovery = service.buildImageRecoveryChain(candidates, [jikan]);
 const shikimoriIndex = recovery.findIndex(candidate => candidateSourceHost(candidate).endsWith('shikimori.io'));
 const jikanIndex = recovery.indexOf(jikan);
@@ -134,6 +134,59 @@ assert.equal(new URL(qualityCandidates[0], 'https://youranimebox.com').searchPar
   'distinct extraLarge path must be preferred over large for card preset');
 assert.ok(qualityCandidates.indexOf(qualityCandidates[0]) < qualityCandidates.indexOf(distinctExtraLarge.large));
 
+
+// The reserved MAL fallback must resolve through the existing cached Jikan route,
+// then hand the browser to the strict image proxy instead of a non-existent path.
+{
+  const route = load('app/api/jikan/anime/route.ts', {
+    'next/server': { NextResponse: Response },
+    '@/lib/public-result-cache': {
+      createPublicResultCache: () => async (_key, loader) => loader(new AbortController().signal),
+    },
+    '@/lib/edge-cache-policy': {
+      privateNoStoreHeaders: () => ({ 'Cache-Control': 'no-store' }),
+      publicApiCacheHeaders: () => ({ 'Cache-Control': 'public, max-age=86400' }),
+    },
+  });
+  const originalFetch = global.fetch;
+  let upstreamCalls = 0;
+  global.fetch = async (url, options) => {
+    upstreamCalls++;
+    assert.equal(String(url), 'https://api.jikan.moe/v4/anime/20');
+    assert.ok(options.signal);
+    return Response.json({ data: { images: { webp: {
+      large_image_url: 'https://cdn.myanimelist.net/images/anime/1/large.jpg',
+      image_url: 'https://cdn.myanimelist.net/images/anime/1/preview.jpg',
+    } } } });
+  };
+  try {
+    const nextUrl = new URL('https://youranimebox.com/api/jikan/anime?malId=20&format=image');
+    const response = await route.GET({ nextUrl, url: nextUrl.href, signal: new AbortController().signal });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('x-animebox-poster-recovery'), 'jikan-mal');
+    const target = new URL(response.headers.get('location'));
+    assert.equal(target.origin, 'https://youranimebox.com');
+    assert.equal(target.pathname, '/api/image');
+    assert.equal(target.searchParams.get('url'), 'https://cdn.myanimelist.net/images/anime/1/large.jpg');
+    assert.equal(target.searchParams.get('fallback'), 'error');
+    assert.equal(target.searchParams.get('optimize'), 'webp');
+    assert.equal(upstreamCalls, 1);
+
+    const jsonUrl = new URL('https://youranimebox.com/api/jikan/anime?malId=20');
+    const jsonResponse = await route.GET({ nextUrl: jsonUrl, url: jsonUrl.href, signal: new AbortController().signal });
+    assert.deepEqual(await jsonResponse.json(), {
+      original: 'https://cdn.myanimelist.net/images/anime/1/large.jpg',
+      preview: 'https://cdn.myanimelist.net/images/anime/1/preview.jpg',
+    });
+
+    const invalidUrl = new URL('https://youranimebox.com/api/jikan/anime?malId=0&format=image');
+    const invalidResponse = await route.GET({ nextUrl: invalidUrl, url: invalidUrl.href, signal: new AbortController().signal });
+    assert.equal(invalidResponse.status, 400);
+    assert.equal(upstreamCalls, 2, 'invalid MAL ids must not call Jikan');
+  } finally {
+    global.fetch = originalFetch;
+  }
+}
 
 // Actual mounted components: onError must switch BOTH src and srcset. Neither
 // picture source may keep pointing at the failed primary, including auto mode.
