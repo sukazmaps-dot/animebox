@@ -754,6 +754,7 @@ export default function WatchTogetherHub() {
                   <span className={styles.v2Poster}>
                     <AnimeImage
                       image={anime.coverImage}
+                      malId={anime.idMal ?? anime.mal_id}
                       alt={title}
                       englishName={anime.title?.english || anime.title?.romaji}
                     />
@@ -779,6 +780,7 @@ export default function WatchTogetherHub() {
             <span className={styles.v2DockPoster}>
               <AnimeImage
                 image={selected.coverImage}
+                malId={selected.idMal ?? selected.mal_id}
                 alt=""
                 englishName={selected.title?.english || selected.title?.romaji}
               />
