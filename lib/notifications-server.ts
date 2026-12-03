@@ -283,8 +283,18 @@ export async function getNotificationServiceHealth(): Promise<NotificationServic
 
   if (error) throw error;
 
+  const lastRunAt = data?.last_run_at ?? null;
+  const lastRunTimestamp = lastRunAt ? Date.parse(lastRunAt) : Number.NaN;
+  const healthIsStale =
+    !Number.isFinite(lastRunTimestamp) ||
+    lastRunTimestamp > Date.now() + 60_000 ||
+    Date.now() - lastRunTimestamp > 15 * 60 * 1000;
+
   return {
     status:
+      healthIsStale
+        ? 'unknown'
+        :
       data?.status === 'ok' ||
       data?.status === 'degraded' ||
       data?.status === 'failed'
