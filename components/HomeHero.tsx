@@ -100,19 +100,8 @@ export default function HomeHero({
     paused,
   ]);
 
-  useEffect(() => {
-    if (
-      active >= slides.length
-    ) {
-      setActive(0);
-    }
-  }, [
-    active,
-    slides.length,
-  ]);
-
-  const anime =
-    slides[active];
+  const activeIndex = active < slides.length ? active : 0;
+  const anime = slides[activeIndex];
 
   if (!anime) {
     return (
