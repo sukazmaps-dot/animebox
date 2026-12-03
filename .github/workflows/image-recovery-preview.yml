@@ -11,6 +11,13 @@ on:
       - 'lib/use-visible-image-recovery.ts'
       - 'tests/poster-*.cjs'
       - 'tests/cloudflare-bindings-preserved.cjs'
+      - 'app/api/cron/episode-notifications/route.ts'
+      - 'app/api/jikan/anime/route.ts'
+      - 'lib/server-request-auth.ts'
+      - 'lib/notifications-server.ts'
+      - 'tests/telegram-health-sitemap.cjs'
+      - 'tests/media-origin-relay.mjs'
+      - 'infra/cloudflare/media-worker.js'
       - 'wrangler.jsonc'
       - 'package.json'
       - '.github/workflows/image-recovery-preview.yml'
@@ -37,5 +44,7 @@ jobs:
         run: npm run image-delivery:check
       - name: Cloudflare vars and bindings preservation
         run: npm run cloudflare-bindings:check
+      - name: Telegram cron auth and media origin recovery
+        run: npm run media-origin-recovery:check
       - name: TypeScript lint
-        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx lib/use-visible-image-recovery.ts
+        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx lib/use-visible-image-recovery.ts lib/server-request-auth.ts lib/notifications-server.ts app/api/cron/episode-notifications/route.ts app/api/jikan/anime/route.ts
