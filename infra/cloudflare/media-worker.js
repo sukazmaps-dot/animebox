@@ -580,7 +580,7 @@ async function fetchOrigin(source, variant, env = {}) {
 
   const raw = await fetchRawOriginWithRetry(source, deadlineMs);
 
-  if (!raw.response && raw.error === 'origin-403' && originRelayEnabled(env)) {
+  if (!raw.response && isRetryableRawError(raw.error) && originRelayEnabled(env)) {
     const timeout = Math.min(ORIGIN_RELAY_TIMEOUT_MS, remainingOriginBudget(deadlineMs));
     const relay = timeout > 0
       ? await runTimedOriginAttempt(signal => fetchCanonicalRelay(source, signal), timeout, 'relay')
