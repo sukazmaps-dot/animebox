@@ -271,7 +271,7 @@ async function mounted(file, props) {
     await act(async () => currentImage().props.onError());
     assert.ok(currentImage().props.src.startsWith('https://ru-media.test/'));
     await act(async () => currentImage().props.onError());
-    assert.equal(currentImage().props.src, '/api/jikan/anime/20/poster');
+    assert.equal(currentImage().props.src, '/api/jikan/anime?malId=20&format=image');
     await act(async () => fallbackTree.unmount());
   }
   await verifyJikanFallback('components/AnimeImage.tsx');
