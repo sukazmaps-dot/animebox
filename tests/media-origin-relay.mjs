@@ -28,7 +28,21 @@ try {
   assert.equal(result.response, null); assert.equal(calls.length, 2, 'default does not add Railway traffic');
   calls = [];
   result = await worker.fetchOrigin(source, variant, env);
-  assert.equal(result.relayUsed, true); assert.equal(result.transformed, false); assert.equal(calls.length, 3);
+  assert.equal(result.response, null); assert.equal(result.relayUsed, undefined);
+  assert.equal(calls.length, 2, '403 is deterministic and must not be retried through the same image proxy');
+
+  calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (new URL(url).hostname === 'youranimebox.com') {
+      assert.equal(new URL(url).searchParams.get('url'), source.href);
+      return image();
+    }
+    return new Response('temporarily unavailable', { status: 503 });
+  };
+  result = await worker.fetchOrigin(source, variant, env);
+  assert.equal(result.relayUsed, true); assert.equal(result.transformed, false);
+  assert.equal(calls.length, 3, 'a transient 5xx may use the bounded canonical rescue');
   assert.ok(worker.rasterMatchesMime(result.response.bytes, result.response.contentType));
   assert.ok(!worker.rasterMatchesMime(new Uint8Array([1,2,3]).buffer, 'image/jpeg'));
   let rawStatus = 404; calls = [];
@@ -63,12 +77,12 @@ try {
     globalThis.fetch = async url => {
       if (new URL(url).hostname === 'youranimebox.com') return image();
       clock += ++steps === 1 ? 2200 : 3500;
-      return new Response('blocked', { status: 403 });
+      return new Response('temporarily unavailable', { status: 503 });
     };
     const tight = await worker.fetchOrigin(source, variant, env);
     assert.equal(tight.relayUsed, true); assert.equal(timeouts.at(-1), 100, 'relay gets only remaining shared budget');
     clock = 20000; calls = [];
-    globalThis.fetch = async url => { calls.push(String(url)); clock += 5800; return new Response('blocked', { status: 403 }); };
+    globalThis.fetch = async url => { calls.push(String(url)); clock += 5800; return new Response('temporarily unavailable', { status: 503 }); };
     const exhausted = await worker.fetchOrigin(source, null, env);
     assert.equal(exhausted.relayError, 'relay-budget-exhausted'); assert.equal(calls.length, 1);
   } finally { Date.now = actualNow; globalThis.setTimeout = actualTimeout; }
@@ -76,7 +90,7 @@ try {
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     if (new URL(url).hostname === 'youranimebox.com') return image();
-    await blocked; return new Response('blocked', { status: 403 });
+    await blocked; return new Response('temporarily unavailable', { status: 503 });
   };
   const pending = Array.from({ length: 12 }, (_, i) => worker.fetchOriginCoalesced(source, { ...variant, token: 'width-' + i }, 'coalesced-source', env));
   releases(); const recovered = await Promise.all(pending);
@@ -89,7 +103,7 @@ try {
   const waits = [];
   const context = { waitUntil: promise => waits.push(promise) };
   const bucket = { get: async () => null, put: async () => { puts++; } };
-  calls = []; globalThis.fetch = async (url) => { calls.push(String(url)); return new URL(url).hostname === 'youranimebox.com' ? image() : new Response('blocked', { status: 403 }); };
+  calls = []; globalThis.fetch = async (url) => { calls.push(String(url)); return new URL(url).hostname === 'youranimebox.com' ? image() : new Response('temporarily unavailable', { status: 503 }); };
   const request = (width = 360, method = 'GET') => new Request('https://media.youranimebox.com/image?' + new URLSearchParams({ url: source.href, w: String(width), q: '70', f: 'webp' }), { method });
   let response = await worker.default.fetch(request(), { ...env, MEDIA_BUCKET: bucket }, context);
   assert.equal(response.status, 200); assert.equal(response.headers.get('x-animebox-media'), 'origin-relay-fill');
@@ -102,5 +116,5 @@ try {
   await worker.default.fetch(request(540), { ...env, MEDIA_BUCKET: bucket }, context);
   assert.ok(calls.length > count, 'relay source cache expires');
   await Promise.all(waits.splice(0));
-  console.log('Media relay: opt-in, 403-only rescue, validation, fixed target, source coalescing, cache expiry, HEAD and R2 variant isolation passed.');
+  console.log('Media relay: opt-in, transient-only rescue, validation, fixed target, source coalescing, cache expiry, HEAD and R2 variant isolation passed.');
 } finally { globalThis.fetch = saved.fetch; globalThis.caches = saved.caches; }
