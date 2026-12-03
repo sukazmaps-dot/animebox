@@ -135,6 +135,7 @@ assert.equal(new URL(qualityCandidates[0], 'https://youranimebox.com').searchPar
 assert.ok(qualityCandidates.indexOf(qualityCandidates[0]) < qualityCandidates.indexOf(distinctExtraLarge.large));
 
 
+async function verifyJikanPosterRedirect() {
 // The reserved MAL fallback must resolve through the existing cached Jikan route,
 // then hand the browser to the strict image proxy instead of a non-existent path.
 {
@@ -188,6 +189,8 @@ assert.ok(qualityCandidates.indexOf(qualityCandidates[0]) < qualityCandidates.in
   }
 }
 
+}
+
 // Actual mounted components: onError must switch BOTH src and srcset. Neither
 // picture source may keep pointing at the failed primary, including auto mode.
 global.window = { innerHeight: 900, innerWidth: 1200, setTimeout, clearTimeout,
@@ -208,7 +211,8 @@ async function mounted(file, props) {
     '@/lib/media-edge-health-client': health,
   }).default;
   let tree;
-  await act(async () => { tree = create(React.createElement(Component, props), {
+  await act(async () => {
+  await verifyJikanPosterRedirect(); tree = create(React.createElement(Component, props), {
     createNodeMock: element => element.type === 'img' ? { complete: false }
       : { getBoundingClientRect: () => ({ top: 10, bottom: 200, left: 10, right: 200 }) },
   }); });
