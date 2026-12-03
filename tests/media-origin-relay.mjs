@@ -25,7 +25,7 @@ try {
     return new Response('blocked', { status: 403 });
   };
   let result = await worker.fetchOrigin(source, variant, {});
-  assert.equal(result.response, null); assert.equal(calls.length, 2, 'default does not add Railway traffic');
+  assert.equal(result.response, null); assert.equal(calls.length, 2, 'default does not add a canonical self-relay');
   calls = [];
   result = await worker.fetchOrigin(source, variant, env);
   assert.equal(result.response, null); assert.equal(result.relayUsed, undefined);
@@ -42,7 +42,7 @@ try {
   };
   result = await worker.fetchOrigin(source, variant, env);
   assert.equal(result.relayUsed, true); assert.equal(result.transformed, false);
-  assert.equal(calls.length, 3, 'a transient 5xx may use the bounded canonical rescue');
+  assert.equal(calls.length, 4, 'a transient 5xx may use the bounded canonical rescue after the bounded raw retry');
   assert.ok(worker.rasterMatchesMime(result.response.bytes, result.response.contentType));
   assert.ok(!worker.rasterMatchesMime(new Uint8Array([1,2,3]).buffer, 'image/jpeg'));
   let rawStatus = 404; calls = [];
@@ -94,7 +94,7 @@ try {
   };
   const pending = Array.from({ length: 12 }, (_, i) => worker.fetchOriginCoalesced(source, { ...variant, token: 'width-' + i }, 'coalesced-source', env));
   releases(); const recovered = await Promise.all(pending);
-  assert.ok(recovered.every(item => item.relayUsed)); assert.equal(calls.length, 3, '12 widths use one shared relay request');
+  assert.ok(recovered.every(item => item.relayUsed)); assert.equal(calls.length, 4, '12 widths share one bounded origin probe and one relay request');
   const entries = new Map(); let puts = 0; let now = 0;
   globalThis.caches = { default: {
     match: async request => { const item = entries.get(request.url); return item && item.expires > now ? item.response.clone() : undefined; },
