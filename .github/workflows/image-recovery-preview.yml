@@ -7,6 +7,14 @@ on:
     paths:
       - 'components/AnimeImage.tsx'
       - 'components/AnimeImageCascade.tsx'
+      - 'components/HomeContinueWatching.tsx'
+      - 'components/HomeSidebar.tsx'
+      - 'components/HomeHero.tsx'
+      - 'components/watch-party/WatchTogetherHub.tsx'
+      - 'components/AnimeCard.tsx'
+      - 'components/TopAnimeItem.tsx'
+      - 'components/SmartRecommendationCard.tsx'
+      - 'components/home/HomeTonightArtwork.tsx'
       - 'lib/image-service.ts'
       - 'lib/use-visible-image-recovery.ts'
       - 'tests/poster-*.cjs'
@@ -47,4 +55,4 @@ jobs:
       - name: Telegram cron auth and media origin recovery
         run: npm run media-origin-recovery:check
       - name: TypeScript lint
-        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx lib/use-visible-image-recovery.ts lib/server-request-auth.ts lib/notifications-server.ts app/api/cron/episode-notifications/route.ts app/api/jikan/anime/route.ts
+        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx components/HomeContinueWatching.tsx components/HomeSidebar.tsx components/HomeHero.tsx components/watch-party/WatchTogetherHub.tsx components/AnimeCard.tsx components/TopAnimeItem.tsx components/SmartRecommendationCard.tsx components/home/HomeTonightArtwork.tsx lib/use-visible-image-recovery.ts lib/server-request-auth.ts lib/notifications-server.ts app/api/cron/episode-notifications/route.ts app/api/jikan/anime/route.ts
