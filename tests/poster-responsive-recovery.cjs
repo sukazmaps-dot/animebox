@@ -211,8 +211,7 @@ async function mounted(file, props) {
     '@/lib/media-edge-health-client': health,
   }).default;
   let tree;
-  await act(async () => {
-  await verifyJikanPosterRedirect(); tree = create(React.createElement(Component, props), {
+  await act(async () => { tree = create(React.createElement(Component, props), {
     createNodeMock: element => element.type === 'img' ? { complete: false }
       : { getBoundingClientRect: () => ({ top: 10, bottom: 200, left: 10, right: 200 }) },
   }); });
@@ -247,6 +246,7 @@ async function mounted(file, props) {
   await act(async () => tree.unmount());
 }
 (async () => {
+  await verifyJikanPosterRedirect();
   await mounted('components/AnimeImage.tsx', { image: poster, sourcePreference: 'compact', preset: 'card',
     quality: 70, sizes: '180px', loading: 'lazy', format: 'auto' });
   await mounted('components/AnimeImageCascade.tsx', { sources: [poster.extraLarge, ...poster.fallbackUrls],
