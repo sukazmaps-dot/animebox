@@ -586,7 +586,7 @@ async function fetchOrigin(source, variant, env = {}) {
       ? await runTimedOriginAttempt(signal => fetchCanonicalRelay(source, signal), timeout, 'relay')
       : { response: null, error: 'relay-budget-exhausted' };
     if (relay.response) {
-      return { response: relay.response, error: 'origin-403', transformError,
+      return { response: relay.response, error: raw.error, transformError,
         rawError: raw.error, rawAttempts: raw.attempts, transformed: false, relayUsed: true };
     }
     raw.relayError = relay.error;
