@@ -153,7 +153,7 @@ export default function AnimeImage({
       format,
     });
     return Array.from(new Set([
-      ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime/${malId}/poster`] : []),
+      ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime?malId=${malId}&format=image`] : []),
       FALLBACK,
     ]));
   }, [
