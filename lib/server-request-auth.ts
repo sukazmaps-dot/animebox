@@ -16,16 +16,26 @@ export function secureServerSecretEqual(
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function isCronAuthorized(request: Request) {
+function readCronAuthorization(request: Request) {
   const expected = optionalServerSecret('CRON_SECRET');
-  if (!expected) return false;
-
   const direct = request.headers.get('x-cron-secret')?.trim() ?? '';
   const authorization = request.headers.get('authorization')?.trim() ?? '';
   const bearer = authorization.replace(/^Bearer\s+/i, '').trim();
+  return { expected, direct, bearer };
+}
 
-  return (
-    secureServerSecretEqual(expected, direct) ||
-    secureServerSecretEqual(expected, bearer)
-  );
+/** Safe diagnostics only: never return or log a configured secret or header value. */
+export function getCronAuthorizationDiagnostics(request: Request) {
+  const { expected, direct, bearer } = readCronAuthorization(request);
+  return {
+    secretConfigured: Boolean(expected),
+    cronHeaderPresent: Boolean(direct),
+    bearerHeaderPresent: Boolean(bearer),
+  };
+}
+
+export function isCronAuthorized(request: Request) {
+  const { expected, direct, bearer } = readCronAuthorization(request);
+  if (!expected) return false;
+  return secureServerSecretEqual(expected, direct) || secureServerSecretEqual(expected, bearer);
 }

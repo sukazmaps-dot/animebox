@@ -1,0 +1,65 @@
+name: Image Recovery Preview Checks
+on:
+  push:
+    branches: [cloudflare/image-fallback-priority]
+  pull_request:
+    branches: [cloudflare/opennext-preview]
+    paths:
+      - 'components/AnimeImage.tsx'
+      - 'components/AnimeImageCascade.tsx'
+      - 'components/HomeContinueWatching.tsx'
+      - 'components/HomeSidebar.tsx'
+      - 'components/HomeHero.tsx'
+      - 'components/watch-party/WatchTogetherHub.tsx'
+      - 'components/AnimeCard.tsx'
+      - 'components/TopAnimeItem.tsx'
+      - 'components/SmartRecommendationCard.tsx'
+      - 'components/home/HomeTonightArtwork.tsx'
+      - 'lib/image-service.ts'
+      - 'lib/use-visible-image-recovery.ts'
+      - 'tests/poster-*.cjs'
+      - 'tests/cloudflare-bindings-preserved.cjs'
+      - 'app/api/cron/episode-notifications/route.ts'
+      - 'app/api/jikan/anime/route.ts'
+      - 'lib/server-request-auth.ts'
+      - 'lib/notifications-server.ts'
+      - 'tests/telegram-health-sitemap.cjs'
+      - 'tests/media-origin-relay.mjs'
+      - 'infra/cloudflare/media-worker.js'
+      - 'wrangler.jsonc'
+      - 'package.json'
+      - '.github/workflows/image-recovery-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: image-recovery-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  image-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Poster fallback and timing regression
+        run: npm run poster-reliability:check
+      - name: Image delivery contract
+        run: npm run image-delivery:check
+      - name: Cloudflare vars and bindings preservation
+        run: npm run cloudflare-bindings:check
+      - name: Telegram cron auth and media origin recovery
+        run: npm run media-origin-recovery:check
+      - name: TypeScript lint
+        run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx components/HomeContinueWatching.tsx components/HomeSidebar.tsx components/HomeHero.tsx components/watch-party/WatchTogetherHub.tsx components/AnimeCard.tsx components/TopAnimeItem.tsx components/SmartRecommendationCard.tsx components/home/HomeTonightArtwork.tsx lib/use-visible-image-recovery.ts lib/server-request-auth.ts lib/notifications-server.ts app/api/cron/episode-notifications/route.ts app/api/jikan/anime/route.ts
+      - name: Install Cloudflare production build toolchain
+        run: npm install --no-save --package-lock=false next@16.4.5 eslint-config-next@16.4.5 @opennextjs/cloudflare@1.20.19 wrangler@latest
+      - name: Build OpenNext Worker (no deploy)
+        run: npm_config_ignore_scripts=true npx opennextjs-cloudflare build
+        env:
+          ANIMEBOX_RUNTIME: cloudflare
+          NEXT_TELEMETRY_DISABLED: '1'

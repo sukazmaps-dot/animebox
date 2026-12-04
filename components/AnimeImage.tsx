@@ -16,6 +16,7 @@ import type {
 
 import {
   getImageCandidates,
+  buildImageRecoveryChain,
   getImageMediaSrcSet,
   getImageCandidateMediaSrcSet,
   type ImageCandidatePreference,
@@ -144,30 +145,25 @@ export default function AnimeImage({
   const effectivePreset: MediaImagePreset =
     preset ?? (sourcePreference === 'compact' ? 'card' : 'large');
 
-  const sources = useMemo(
-    () =>
-      Array.from(
-        new Set([
-          ...getImageCandidates(image, sourcePreference, {
-            preset: effectivePreset,
-            quality,
-            format,
-          }),
-          ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
-            ? [`/api/jikan/anime/${malId}/poster`]
-            : []),
-          FALLBACK,
-        ]),
-      ),
-    [
-      effectivePreset,
-      format,
-      image,
-      malId,
+  const sources = useMemo(() => {
+    const validMalId = typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0;
+    const candidates = getImageCandidates(image, sourcePreference, {
+      preset: effectivePreset,
       quality,
-      sourcePreference,
-    ],
-  );
+      format,
+    });
+    return Array.from(new Set([
+      ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime?malId=${malId}&format=image`] : []),
+      FALLBACK,
+    ]));
+  }, [
+    effectivePreset,
+    format,
+    image,
+    malId,
+    quality,
+    sourcePreference,
+  ]);
 
   const mediaSrcSet = useMemo(
     () =>

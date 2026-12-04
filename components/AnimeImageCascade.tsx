@@ -12,6 +12,7 @@ import {
 
 import {
   buildImageCandidateChain,
+  buildImageRecoveryChain,
   getRawImageMediaSrcSet,
   getImageCandidateMediaSrcSet,
 } from '@/lib/image-service';
@@ -50,20 +51,15 @@ export default function AnimeImageCascade({
   format = 'webp',
 }: AnimeImageCascadeProps) {
   const candidates = useMemo<string[]>(
-    () =>
-      Array.from(
-        new Set([
-          ...buildImageCandidateChain(sources, {
-            preset,
-            quality,
-            format,
-          }).filter(candidate => candidate !== FALLBACK),
-          ...(typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0
-            ? [`/api/jikan/anime/${malId}/poster`]
-            : []),
-          FALLBACK,
-        ]),
-      ),
+    () => {
+      const validMalId = typeof malId === 'number' && Number.isSafeInteger(malId) && malId > 0;
+      const candidates = buildImageCandidateChain(sources, { preset, quality, format })
+        .filter(candidate => candidate !== FALLBACK);
+      return Array.from(new Set([
+        ...buildImageRecoveryChain(candidates, validMalId ? [`/api/jikan/anime?malId=${malId}&format=image`] : []),
+        FALLBACK,
+      ]));
+    },
     [format, malId, preset, quality, sources],
   );
 
@@ -151,7 +147,9 @@ export default function AnimeImageCascade({
   }, [candidatesKey, candidates, current, generation, goToNextSource, isCurrentAttempt]);
   const visibleLoading = useVisibleImageRecovery({hostRef, active: !loaded && !isFallback,
     passKey: `${candidatesKey}:${retryCount}`, attemptKey: `${current}:${generation}`,
-    timeoutMs: current.startsWith('/api/jikan/') ? 14_000 : current.startsWith('/api/image?') ? 9_500 : 8_500, onTimeout: handleTimeout});
+    timeoutMs: current.startsWith('/api/jikan/') ? 14_000
+      : current.startsWith('/api/image?') ? 9_500
+        : index === 0 ? 6_500 : 7_500, onTimeout: handleTimeout});
   const nativeLoading = loading === 'lazy' && visibleLoading ? 'eager' : loading;
 
   // A failed edge response may be cached for ~15 seconds. One delayed retry

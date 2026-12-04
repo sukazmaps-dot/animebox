@@ -100,19 +100,8 @@ export default function HomeHero({
     paused,
   ]);
 
-  useEffect(() => {
-    if (
-      active >= slides.length
-    ) {
-      setActive(0);
-    }
-  }, [
-    active,
-    slides.length,
-  ]);
-
-  const anime =
-    slides[active];
+  const activeIndex = active < slides.length ? active : 0;
+  const anime = slides[activeIndex];
 
   if (!anime) {
     return (
@@ -273,6 +262,7 @@ export default function HomeHero({
               <div className="relative overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.04] p-1 shadow-2xl transition duration-500 group-hover:-translate-y-2 group-hover:rotate-[1deg]">
                 <AnimeImage
                   image={poster}
+                  malId={anime.idMal ?? anime.mal_id}
                   alt={title}
                   englishName={
                     anime.title?.english ||

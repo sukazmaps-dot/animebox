@@ -23,6 +23,57 @@ const route = compile('app/api/admin/telegram/health/route.ts', {
   '@/lib/telegram/webhook-health': { diagnoseTelegramWebhook: async args => { diagnosisCalls++; return diagnoseTelegramWebhook({ ...args, fetchImpl, now }); } },
 });
 (async () => {
+  // Cron auth reports only safe presence/configuration flags; never secret values.
+  let cronSecret = 'cloudflare-cron-secret-value';
+  const cronAuth = compile('lib/server-request-auth.ts', {
+    'server-only': {},
+    'node:crypto': require('node:crypto'),
+    '@/lib/env/server': { optionalServerSecret: name => name === 'CRON_SECRET' ? cronSecret : null },
+  });
+  const validCronRequest = new Request('https://youranimebox.com/api/cron/episode-notifications', {
+    headers: { 'x-cron-secret': cronSecret },
+  });
+  assert.equal(cronAuth.isCronAuthorized(validCronRequest), true);
+  assert.deepEqual(cronAuth.getCronAuthorizationDiagnostics(validCronRequest), {
+    secretConfigured: true, cronHeaderPresent: true, bearerHeaderPresent: false,
+  });
+  assert.equal(cronAuth.isCronAuthorized(new Request('https://youranimebox.com/api/cron/episode-notifications', {
+    headers: { 'x-cron-secret': 'wrong-value' },
+  })), false);
+  assert.equal(cronAuth.isCronAuthorized(new Request('https://youranimebox.com/api/cron/episode-notifications', {
+    headers: { authorization: `Bearer ${cronSecret}` },
+  })), true);
+  cronSecret = null;
+  const unconfiguredRequest = new Request('https://youranimebox.com/api/cron/episode-notifications', {
+    headers: { 'x-cron-secret': 'present-but-not-logged' },
+  });
+  assert.equal(cronAuth.isCronAuthorized(unconfiguredRequest), false);
+  const diagnosticsJson = JSON.stringify(cronAuth.getCronAuthorizationDiagnostics(unconfiguredRequest));
+  assert.equal(diagnosticsJson.includes('cloudflare-cron-secret-value'), false);
+  assert.equal(diagnosticsJson.includes('present-but-not-logged'), false);
+
+  // A persisted green row is not healthy when the five-minute cron has gone stale.
+  let healthRow = {
+    status: 'ok', last_run_at: new Date(Date.now() - 16 * 60 * 1000).toISOString(),
+    last_success_at: new Date(Date.now() - 16 * 60 * 1000).toISOString(),
+    last_error_at: null, checked: 12, matched: 2, sent: 2, failed: 0, skipped: 10,
+    player_available: 2, waiting_for_player: 0, availability_unknown: 0, duration_ms: 250, last_error_code: null,
+  };
+  const healthModule = compile('lib/notifications-server.ts', {
+    'server-only': {},
+    '@/lib/env/server': { optionalServerSecret: () => null },
+    '@/lib/community-server': { ApiError: class ApiError extends Error {} },
+    '@/lib/supabase/server': { createClient: async () => ({}) },
+    '@/lib/supabase/admin': { createSupabaseAdmin: () => ({ from: table => {
+      assert.equal(table, 'notification_service_health');
+      const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: healthRow, error: null }) };
+      return builder;
+    } }) },
+  });
+  assert.equal((await healthModule.getNotificationServiceHealth()).status, 'unknown');
+  healthRow = { ...healthRow, last_run_at: new Date().toISOString() };
+  assert.equal((await healthModule.getNotificationServiceHealth()).status, 'ok');
+
   const ready = await diagnoseTelegramWebhook({token,secret,fetchImpl,now});
   assert.equal(ready.state,'ready'); assert.equal(ready.secretRegistrationVerified,false);
   assert.ok(!JSON.stringify(ready).includes(token) && !JSON.stringify(ready).includes(secret));

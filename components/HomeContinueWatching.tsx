@@ -142,6 +142,7 @@ export default function HomeContinueWatching({
               <div className="continue-smart-card__poster">
                 <AnimeImage
                   image={mergeAnimeImageSources(anime.coverImage, anime.image)}
+                  malId={anime.idMal ?? anime.mal_id}
                   alt={title}
                   englishName={anime.title?.english || anime.title?.romaji}
                   className="continue-smart-card__image"
