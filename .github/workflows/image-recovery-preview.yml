@@ -37,7 +37,7 @@ concurrency:
 jobs:
   image-recovery:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,3 +56,10 @@ jobs:
         run: npm run media-origin-recovery:check
       - name: TypeScript lint
         run: npx eslint lib/image-service.ts components/AnimeImage.tsx components/AnimeImageCascade.tsx components/HomeContinueWatching.tsx components/HomeSidebar.tsx components/HomeHero.tsx components/watch-party/WatchTogetherHub.tsx components/AnimeCard.tsx components/TopAnimeItem.tsx components/SmartRecommendationCard.tsx components/home/HomeTonightArtwork.tsx lib/use-visible-image-recovery.ts lib/server-request-auth.ts lib/notifications-server.ts app/api/cron/episode-notifications/route.ts app/api/jikan/anime/route.ts
+      - name: Install Cloudflare production build toolchain
+        run: npm install --no-save --package-lock=false next@16.4.5 eslint-config-next@16.4.5 @opennextjs/cloudflare@1.20.19 wrangler@latest
+      - name: Build OpenNext Worker (no deploy)
+        run: npm_config_ignore_scripts=true npx opennextjs-cloudflare build
+        env:
+          ANIMEBOX_RUNTIME: cloudflare
+          NEXT_TELEMETRY_DISABLED: '1'
