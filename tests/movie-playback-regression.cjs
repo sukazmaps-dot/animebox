@@ -92,7 +92,7 @@ assert(kodikRoute.includes('searchKodikByTitle'),
   'movies must retry Kodik lookup by title when the Shikimori ID has no movie result');
 assert(kodikRoute.includes('matchesKodikMovieTitle'),
   'title fallback must validate exact aliases and year before exposing a result');
-assert(kodikAvailability.includes("params.set('title', query)"),
+assert(kodikAvailability.includes("new URLSearchParams({ token, title: query, limit: '100' })"),
   'Kodik title fallback must use the documented title search parameter');
 assert(kodikRoute.includes('isMovieFormat(movieAnime.format ?? movieAnime.kind)'),
   'movie hint must be verified against canonical AnimeBox metadata');
