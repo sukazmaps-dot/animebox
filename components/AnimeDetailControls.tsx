@@ -162,6 +162,7 @@ export default function AnimeDetailControls({
   variant?: 'default' | 'cinematic';
 }) {
   const router = useRouter();
+  const isMovie = isMovieFormat(anime.format ?? anime.kind);
 
   const item = useMemo(
     () => toListItem(anime),
