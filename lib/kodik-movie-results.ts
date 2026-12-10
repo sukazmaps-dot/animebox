@@ -36,10 +36,10 @@ function normalizeKodikTitle(value: string): string {
     .normalize('NFKC')
     .toLocaleLowerCase()
     .replace(/[ё]/g, 'е')
-    .replace(/[’'"`]/g, '')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[’'"]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 /**
@@ -62,7 +62,7 @@ export function matchesKodikMovieTitle(
 
   const candidateTitles = [item.title, item.title_orig, item.other_title]
     .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .flatMap((value) => value.split(/[\\/|;]/))
+    .flatMap((value) => value.split(/[\/|;]/))
     .map(normalizeKodikTitle);
 
   if (!candidateTitles.some((value) => aliases.has(value))) return false;
