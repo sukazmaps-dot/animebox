@@ -21,6 +21,10 @@ export type KodikSearchResult = {
   id?: string;
   link?: string;
   type?: string;
+  title?: string;
+  title_orig?: string;
+  other_title?: string;
+  year?: number | string | null;
   translation?: KodikTranslation;
   last_episode?: number | string | null;
   episodes_count?: number | string | null;
@@ -249,6 +253,50 @@ export async function searchKodikByShikimoriId(
 
   let data: KodikSearchResponse;
 
+  try {
+    data = (await response.json()) as KodikSearchResponse;
+  } catch {
+    throw new KodikProviderError('Kodik returned invalid JSON');
+  }
+
+  return playableResults(data.results ?? []);
+}
+
+export async function searchKodikByTitle(
+  title: string,
+  titleOrig?: string | null,
+  options: { signal?: AbortSignal; noStore?: boolean } = {},
+): Promise<KodikSearchResult[]> {
+  const token = process.env.KODIK_TOKEN?.trim();
+  if (!token) throw new KodikProviderError('KODIK_TOKEN is not configured');
+
+  const queryTitle = title.trim();
+  const queryTitleOrig = titleOrig?.trim();
+  if (!queryTitle && !queryTitleOrig) return [];
+
+  const params = new URLSearchParams({ token, limit: '100' });
+  if (queryTitle) params.set('title', queryTitle);
+  if (queryTitleOrig && queryTitleOrig !== queryTitle) {
+    params.set('title_orig', queryTitleOrig);
+  }
+
+  const requestInit: RequestInit = options.noStore
+    ? { cache: 'no-store', signal: options.signal }
+    : { next: { revalidate: 60 * 30 }, signal: options.signal };
+
+  const response = await runWithUpstreamBudget(
+    'kodik',
+    () => fetch(`https://kodik-api.com/search?${params.toString()}`, requestInit),
+    {
+      signal: options.signal,
+      isFailure: isTransientUpstreamResponse,
+      abortIsFailure: false,
+    },
+  );
+
+  if (!response.ok) throw new KodikProviderError(`Kodik API HTTP ${response.status}`);
+
+  let data: KodikSearchResponse;
   try {
     data = (await response.json()) as KodikSearchResponse;
   } catch {
