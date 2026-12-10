@@ -270,40 +270,44 @@ export async function searchKodikByTitle(
   const token = process.env.KODIK_TOKEN?.trim();
   if (!token) throw new KodikProviderError('KODIK_TOKEN is not configured');
 
-  const queryTitle = title.trim();
-  const queryTitleOrig = titleOrig?.trim();
-  if (!queryTitle && !queryTitleOrig) return [];
-
-  const params = new URLSearchParams({ token, limit: '100' });
-  if (queryTitle) params.set('title', queryTitle);
-  if (queryTitleOrig && queryTitleOrig !== queryTitle) {
-    params.set('title_orig', queryTitleOrig);
-  }
+  // Keep title and title_orig as separate queries: Kodik documents them as
+  // different search fields, and combining them may over-constrain discovery.
+  const queries = [...new Set([title.trim(), titleOrig?.trim() ?? ''].filter(Boolean))];
+  if (queries.length === 0) return [];
 
   const requestInit: RequestInit = options.noStore
     ? { cache: 'no-store', signal: options.signal }
     : { next: { revalidate: 60 * 30 }, signal: options.signal };
 
-  const response = await runWithUpstreamBudget(
-    'kodik',
-    () => fetch(`https://kodik-api.com/search?${params.toString()}`, requestInit),
-    {
-      signal: options.signal,
-      isFailure: isTransientUpstreamResponse,
-      abortIsFailure: false,
-    },
-  );
+  const responses = await Promise.all(queries.map(async (query) => {
+    const params = new URLSearchParams({ token, title: query, limit: '100' });
+    const response = await runWithUpstreamBudget(
+      'kodik',
+      () => fetch(`https://kodik-api.com/search?${params.toString()}`, requestInit),
+      {
+        signal: options.signal,
+        isFailure: isTransientUpstreamResponse,
+        abortIsFailure: false,
+      },
+    );
 
-  if (!response.ok) throw new KodikProviderError(`Kodik API HTTP ${response.status}`);
+    if (!response.ok) throw new KodikProviderError(`Kodik API HTTP ${response.status}`);
 
-  let data: KodikSearchResponse;
-  try {
-    data = (await response.json()) as KodikSearchResponse;
-  } catch {
-    throw new KodikProviderError('Kodik returned invalid JSON');
+    try {
+      const data = (await response.json()) as KodikSearchResponse;
+      return playableResults(data.results ?? []);
+    } catch (error) {
+      if (error instanceof KodikProviderError) throw error;
+      throw new KodikProviderError('Kodik returned invalid JSON');
+    }
+  }));
+
+  const unique = new Map<string, KodikSearchResult>();
+  for (const result of responses.flat()) {
+    const key = result.id || result.link || '';
+    if (key && !unique.has(key)) unique.set(key, result);
   }
-
-  return playableResults(data.results ?? []);
+  return [...unique.values()];
 }
 
 export function filterKodikResultsForMovie(
