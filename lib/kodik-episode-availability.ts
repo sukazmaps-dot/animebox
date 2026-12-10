@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { filterKodikMovieResults } from '@/lib/kodik-movie-results';
 import {
   isTransientUpstreamResponse,
   runWithUpstreamBudget,
@@ -255,6 +256,22 @@ export async function searchKodikByShikimoriId(
   }
 
   return playableResults(data.results ?? []);
+}
+
+export function filterKodikResultsForMovie(
+  results: KodikSearchResult[],
+): {
+  status: KodikEpisodeAvailabilityStatus;
+  maxEpisode: number | null;
+  results: KodikSearchResult[];
+} {
+  const movies = filterKodikMovieResults(playableResults(results));
+
+  return {
+    status: movies.length > 0 ? 'available' : 'unavailable',
+    maxEpisode: movies.length > 0 ? 1 : null,
+    results: movies,
+  };
 }
 
 export function filterKodikResultsForEpisode(
