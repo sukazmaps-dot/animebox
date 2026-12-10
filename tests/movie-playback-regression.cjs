@@ -28,6 +28,7 @@ const { isMovieFormat, canOpenTitlePlayer } =
 const {
   isKodikMovieResult,
   filterKodikMovieResults,
+  matchesKodikMovieTitle,
 } = loadTypeScriptModule('lib/kodik-movie-results.ts');
 
 assert.equal(isMovieFormat('MOVIE'), true);
@@ -56,6 +57,20 @@ assert.equal(isKodikMovieResult(kodikSeries), false,
 assert.deepEqual(filterKodikMovieResults([kodikMovie, kodikSeries]), [kodikMovie],
   'movie filtering must keep video embeds and reject series embeds');
 
+const redlineCandidate = {
+  ...kodikMovie,
+  title: 'Красная черта',
+  title_orig: 'Redline',
+  other_title: 'Redline / レッドライン',
+  year: 2009,
+};
+assert.equal(matchesKodikMovieTitle(redlineCandidate, ['Красная черта', 'Redline'], 2009), true,
+  'fallback must accept an exact localized/original title and matching year');
+assert.equal(matchesKodikMovieTitle(redlineCandidate, ['Redline 2'], 2009), false,
+  'fallback must reject unrelated titles');
+assert.equal(matchesKodikMovieTitle({ ...redlineCandidate, year: 2010 }, ['Красная черта'], 2009), false,
+  'fallback must reject an explicit year mismatch');
+
 const controls = fs.readFileSync('components/AnimeDetailControls.tsx', 'utf8');
 const episodePage = fs.readFileSync('components/AnimeEpisodePage.tsx', 'utf8');
 const detailPage = fs.readFileSync('app/anime/[slug]/page.tsx', 'utf8');
@@ -73,6 +88,12 @@ assert(!episodePage.includes('providersForFormat'),
   'movie discovery must not blanket-disable Kodik');
 assert(kodikRoute.includes('filterKodikResultsForMovie(results)'),
   'Kodik movie requests must use the one-shot movie result filter');
+assert(kodikRoute.includes('searchKodikByTitle'),
+  'movies must retry Kodik lookup by title when the Shikimori ID has no movie result');
+assert(kodikRoute.includes('matchesKodikMovieTitle'),
+  'title fallback must validate exact aliases and year before exposing a result');
+assert(kodikAvailability.includes("params.set('title', query)"),
+  'Kodik title fallback must use the documented title search parameter');
 assert(kodikRoute.includes('isMovieFormat(movieAnime.format ?? movieAnime.kind)'),
   'movie hint must be verified against canonical AnimeBox metadata');
 assert(kodikAvailability.includes('filterKodikMovieResults(playableResults(results))'),
@@ -88,4 +109,4 @@ assert(!deferred.includes('leaderboardRewardReady'),
 assert(rewards.includes("body: JSON.stringify({ action: 'claim', rewardId: reward.id })"),
   'manual prize claiming must remain available in Profile Rewards');
 
-console.log('PASS movie playback: movie entry bypasses episodic gate, Kodik movie embeds are accepted without last_episode, serial filtering stays separate, and reward claims remain manual.');
+console.log('PASS movie playback: movie entry bypasses episodic gate, Kodik ID/title discovery is guarded by exact aliases and year, serial filtering stays separate, and reward claims remain manual.');
