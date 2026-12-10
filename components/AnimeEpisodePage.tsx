@@ -44,7 +44,7 @@ import {
   boundedProviderAttemptTimeoutMs,
   remainingPlayerDiscoveryBudgetMs,
 } from '@/lib/player-source-orchestrator';
-import { isMovieFormat, providersForFormat } from '@/lib/player-title-policy';
+import { isMovieFormat } from '@/lib/player-title-policy';
 
 type SourceApiResponse = {
   episodes?: number[];
@@ -386,10 +386,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
       'kodik',
       'aniliberty',
     ]);
-    let providerOrder: PlayerProviderKey[] = providersForFormat(
-      anime.format ?? anime.kind,
-      DEFAULT_PROVIDER_ORDER,
-    );
+    let providerOrder: PlayerProviderKey[] = [...DEFAULT_PROVIDER_ORDER];
     let sourcePriority = new Map<PlayerProviderKey, number>([
       ['direct', 10],
       ['kodik', 20],
@@ -621,7 +618,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
 
       try {
         const response = await fetch(
-          `/api/players/kodik?shikimoriId=${encodeURIComponent(String(shikimoriId))}&animeId=${encodeURIComponent(String(anime.id))}&season=${encodeURIComponent(String(anime.providerSeason || 1))}&episode=${encodeURIComponent(String(episodeNumber))}`,
+          `/api/players/kodik?shikimoriId=${encodeURIComponent(String(shikimoriId))}&animeId=${encodeURIComponent(String(anime.id))}&season=${encodeURIComponent(String(anime.providerSeason || 1))}&episode=${encodeURIComponent(String(episodeNumber))}${isMovie ? '&format=MOVIE' : ''}`,
           {
             signal,
             cache: 'no-store',
@@ -1030,11 +1027,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
               policyMode = 'server';
               enabledProviders = new Set(
                 policy.providers
-                  .filter(
-                    (provider) =>
-                      provider.enabled &&
-                      providersForFormat(anime.format ?? anime.kind, [provider.key]).length > 0,
-                  )
+                  .filter((provider) => provider.enabled)
                   .map((provider) => provider.key),
               );
               sourcePriority = new Map(
@@ -1054,11 +1047,8 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
                 strategyVersion = policy.orchestrator.version;
                 copyrightBlocked = policy.orchestrator.copyrightBlocked;
                 policyAllUnavailable = policy.orchestrator.allUnavailable;
-                providerOrder = providersForFormat(
-                  anime.format ?? anime.kind,
-                  policy.orchestrator.orderedProviders.filter((provider) =>
-                    enabledProviders.has(provider),
-                  ),
+                providerOrder = policy.orchestrator.orderedProviders.filter((provider) =>
+                  enabledProviders.has(provider),
                 );
                 policyAllUnavailable = !copyrightBlocked && providerOrder.length === 0;
                 maxProviderAttempts = Math.max(
@@ -1077,17 +1067,14 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
                 );
 
               } else {
-                providerOrder = providersForFormat(
-                  anime.format ?? anime.kind,
-                  policy.providers
-                    .filter((provider) => provider.enabled)
-                    .sort(
-                      (a, b) =>
-                        (a.effectivePriority ?? a.priority) -
-                        (b.effectivePriority ?? b.priority),
-                    )
-                    .map((provider) => provider.key),
-                );
+                providerOrder = policy.providers
+                  .filter((provider) => provider.enabled)
+                  .sort(
+                    (a, b) =>
+                      (a.effectivePriority ?? a.priority) -
+                      (b.effectivePriority ?? b.priority),
+                  )
+                  .map((provider) => provider.key);
                 policyAllUnavailable = !copyrightBlocked && providerOrder.length === 0;
                 maxProviderAttempts = Math.min(
                   3,
@@ -1139,9 +1126,8 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
           return;
         }
 
-        providerOrder = providersForFormat(
-          anime.format ?? anime.kind,
-          providerOrder.filter((provider) => enabledProviders.has(provider)),
+        providerOrder = providerOrder.filter((provider) =>
+          enabledProviders.has(provider),
         );
         maxProviderAttempts = Math.min(
           Math.max(1, maxProviderAttempts),
