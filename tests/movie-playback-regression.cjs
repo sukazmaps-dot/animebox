@@ -42,6 +42,7 @@ assert.deepEqual(
 
 const controls = fs.readFileSync('components/AnimeDetailControls.tsx', 'utf8');
 const episodePage = fs.readFileSync('components/AnimeEpisodePage.tsx', 'utf8');
+const detailPage = fs.readFileSync('app/anime/[slug]/page.tsx', 'utf8');
 const deferred = fs.readFileSync('components/DeferredAppEnhancements.tsx', 'utf8');
 const rewards = fs.readFileSync('components/profile/ProfileRewardsPanel.tsx', 'utf8');
 
@@ -50,6 +51,7 @@ assert(controls.includes("'Смотреть фильм'"), 'movie CTA must ident
 assert(controls.includes('if (isMovie) return;'), 'movie must not fetch episodic availability');
 assert(episodePage.includes('providersForFormat('), 'player source discovery must apply format policy');
 assert(episodePage.includes('Полнометражный фильм'), 'movie player shell must not show an episode selector');
+assert(detailPage.includes('!playbackRestricted && !isMovie'), 'movie detail page must not render the series list');
 assert(!deferred.includes('SeasonRewardClaimModal'), 'league reward modal must not auto-mount globally');
 assert(!deferred.includes('leaderboardRewardReady'), 'league reward modal timer must be removed');
 assert(rewards.includes("body: JSON.stringify({ action: 'claim', rewardId: reward.id })"),
