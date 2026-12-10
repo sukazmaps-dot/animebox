@@ -957,14 +957,18 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
 
     function finalSourceMessage(reason: string) {
       if (reason === 'copyright_restricted') {
-        return 'Доступ к этой серии ограничен по обращению правообладателя.';
+        return isMovie
+          ? 'Просмотр этого фильма ограничен по обращению правообладателя.'
+          : 'Доступ к этой серии ограничен по обращению правообладателя.';
       }
       if (
         reason === 'episode_unavailable' ||
         reason === 'not_found' ||
         reason === 'direct_stream_not_found'
       ) {
-        return 'Видео для этой серии пока недоступно.';
+        return isMovie
+          ? 'Видео для этого фильма пока недоступно.'
+          : 'Видео для этой серии пока недоступно.';
       }
       if (
         reason === 'provider_timeout' ||
@@ -1118,7 +1122,9 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
           setSourceIdentity(identity);
           setLoadingSources(false);
           setSourceMessage(
-            'Доступ к этой серии ограничен по обращению правообладателя.',
+            isMovie
+              ? 'Просмотр этого фильма ограничен по обращению правообладателя.'
+              : 'Доступ к этой серии ограничен по обращению правообладателя.',
           );
           return;
         }
