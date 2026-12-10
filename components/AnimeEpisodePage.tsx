@@ -1673,7 +1673,9 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
                 <Link href={`/anime/${animeIdParam}`}>К тайтлу</Link>
               </section>
             ),
-            episodes: (
+            episodes: isMovie ? (
+              <span className="episode-page__movie-label">Полнометражный фильм</span>
+            ) : (
               <EpisodeQuickSelector
                 compact
                 currentEpisode={episodeNumber}
