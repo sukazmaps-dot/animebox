@@ -44,6 +44,7 @@ import {
   boundedProviderAttemptTimeoutMs,
   remainingPlayerDiscoveryBudgetMs,
 } from '@/lib/player-source-orchestrator';
+import { isMovieFormat, providersForFormat } from '@/lib/player-title-policy';
 
 type SourceApiResponse = {
   episodes?: number[];
@@ -103,6 +104,7 @@ const DEFAULT_PROVIDER_ORDER: PlayerProviderKey[] =
 export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode = false }: { anime: Anime; requestedEpisode: number; theaterMode?: boolean }) {
   const router = useRouter();
   const animeIdParam = anime.slug as string;
+  const isMovie = isMovieFormat(anime.format ?? anime.kind);
   const [theaterChatOpen, setTheaterChatOpen] = useState(false);
   const [watchedUpTo, setWatchedUpTo] = useState(0);
   const [providerEpisodes, setProviderEpisodes] = useState<number[]>([]);
@@ -125,18 +127,19 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
   const timelineAbortRef = useRef<AbortController | null>(null);
   const observedTimelineDurationRef = useRef<number | null>(null);
 
-  const metadataEpisodes = Math.max(anime.episodes || 0, anime.episodesAired || 0) || null;
+  const metadataEpisodes = isMovie ? 1 : Math.max(anime.episodes || 0, anime.episodesAired || 0) || null;
   const providerMaxEpisode = providerEpisodes.length
     ? Math.max(...providerEpisodes)
     : null;
-  const availableEpisodes =
-    episodeAvailability?.status === 'available'
+  const availableEpisodes = isMovie
+    ? 1
+    : episodeAvailability?.status === 'available'
       ? episodeAvailability.maxEpisode
       : episodeAvailability?.status === 'unavailable'
         ? null
         : providerMaxEpisode || metadataEpisodes;
 
-  const totalEpisodesKnown = Boolean(
+  const totalEpisodesKnown = isMovie || Boolean(
     anime?.episodes && anime.episodes > 0,
   );
 
@@ -316,6 +319,8 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
   }, [theaterMode]);
 
   useEffect(() => {
+    if (isMovie) return;
+
     let active = true;
     const controller = new AbortController();
     const cached = peekEpisodeAvailability(anime.id);
@@ -350,7 +355,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
       active = false;
       controller.abort();
     };
-  }, [anime.id]);
+  }, [anime.id, isMovie]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -381,7 +386,10 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
       'kodik',
       'aniliberty',
     ]);
-    let providerOrder: PlayerProviderKey[] = [...DEFAULT_PROVIDER_ORDER];
+    let providerOrder: PlayerProviderKey[] = providersForFormat(
+      anime.format ?? anime.kind,
+      DEFAULT_PROVIDER_ORDER,
+    );
     let sourcePriority = new Map<PlayerProviderKey, number>([
       ['direct', 10],
       ['kodik', 20],
@@ -1018,7 +1026,11 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
               policyMode = 'server';
               enabledProviders = new Set(
                 policy.providers
-                  .filter((provider) => provider.enabled)
+                  .filter(
+                    (provider) =>
+                      provider.enabled &&
+                      providersForFormat(anime.format ?? anime.kind, [provider.key]).length > 0,
+                  )
                   .map((provider) => provider.key),
               );
               sourcePriority = new Map(
@@ -1038,10 +1050,13 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
                 strategyVersion = policy.orchestrator.version;
                 copyrightBlocked = policy.orchestrator.copyrightBlocked;
                 policyAllUnavailable = policy.orchestrator.allUnavailable;
-                providerOrder =
+                providerOrder = providersForFormat(
+                  anime.format ?? anime.kind,
                   policy.orchestrator.orderedProviders.filter((provider) =>
                     enabledProviders.has(provider),
-                  );
+                  ),
+                );
+                policyAllUnavailable = !copyrightBlocked && providerOrder.length === 0;
                 maxProviderAttempts = Math.max(
                   0,
                   Math.min(
@@ -1058,14 +1073,18 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
                 );
 
               } else {
-                providerOrder = policy.providers
-                  .filter((provider) => provider.enabled)
-                  .sort(
-                    (a, b) =>
-                      (a.effectivePriority ?? a.priority) -
-                      (b.effectivePriority ?? b.priority),
-                  )
-                  .map((provider) => provider.key);
+                providerOrder = providersForFormat(
+                  anime.format ?? anime.kind,
+                  policy.providers
+                    .filter((provider) => provider.enabled)
+                    .sort(
+                      (a, b) =>
+                        (a.effectivePriority ?? a.priority) -
+                        (b.effectivePriority ?? b.priority),
+                    )
+                    .map((provider) => provider.key),
+                );
+                policyAllUnavailable = !copyrightBlocked && providerOrder.length === 0;
                 maxProviderAttempts = Math.min(
                   3,
                   providerOrder.length,
@@ -1114,8 +1133,9 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
           return;
         }
 
-        providerOrder = providerOrder.filter((provider) =>
-          enabledProviders.has(provider),
+        providerOrder = providersForFormat(
+          anime.format ?? anime.kind,
+          providerOrder.filter((provider) => enabledProviders.has(provider)),
         );
         maxProviderAttempts = Math.min(
           Math.max(1, maxProviderAttempts),
@@ -1323,8 +1343,9 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
     seasonRoute.previous,
   ]);
 
-  const currentSeasonEpisodes =
-    episodeAvailability?.status === 'available'
+  const currentSeasonEpisodes = isMovie
+    ? 1
+    : episodeAvailability?.status === 'available'
       ? availableEpisodes ?? 0
       : episodeAvailability?.status === 'unavailable'
         ? 0
@@ -1607,7 +1628,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
         <span aria-hidden="true">›</span>
         <Link href={`/anime/${animeIdParam}`}>{title}</Link>
         <span aria-hidden="true">›</span>
-        <span aria-current="page">{episodeNumber} серия</span>
+        <span aria-current="page">{isMovie ? 'Фильм' : `${episodeNumber} серия`}</span>
       </nav>
 
       {waitingForSources ? (
@@ -1646,8 +1667,8 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
             identity: (
               <section className="episode-page__identity-compact">
                 <div>
-                  <h1>{title} — {episodeNumber} серия</h1>
-                  <span>Сезон {anime.providerSeason || 1}</span>
+                  <h1>{title} — {isMovie ? 'Фильм' : `${episodeNumber} серия`}</h1>
+                  {!isMovie && <span>Сезон {anime.providerSeason || 1}</span>}
                 </div>
                 <Link href={`/anime/${animeIdParam}`}>К тайтлу</Link>
               </section>
@@ -1695,7 +1716,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
 
 
 
-      <EpisodeCompletion key={`${anime.id}:${episodeNumber}`} animeId={anime.id} episode={episodeNumber} />
+      {!isMovie && <EpisodeCompletion key={`${anime.id}:${episodeNumber}`} animeId={anime.id} episode={episodeNumber} />}
 
       <WatchPartyPanel
         animeTitle={title}
@@ -1708,7 +1729,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
 
 
 
-      <section
+      {!isMovie && <section
         className="detail__section detail__episodes"
         id="episode-browser"
       >
@@ -1733,7 +1754,7 @@ export default function AnimeEpisodePage({ anime, requestedEpisode, theaterMode 
           currentEpisode={episodeNumber}
           watchedUpTo={watchedUpTo}
         />
-      </section>
+      </section>}
       <EpisodeComments
         animeId={anime.id}
         episode={episodeNumber}
