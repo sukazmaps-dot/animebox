@@ -4,8 +4,10 @@ import {
   filterKodikResultsForEpisode,
   filterKodikResultsForMovie,
   searchKodikByShikimoriId,
+  searchKodikByTitle,
 } from '@/lib/kodik-episode-availability';
 import { isMovieFormat } from '@/lib/player-title-policy';
+import { matchesKodikMovieTitle } from '@/lib/kodik-movie-results';
 import { enforceIpRateLimit } from '@/lib/api-rate-limit';
 import { resolveAnimeRoute } from '@/lib/anime-route';
 import { recordEpisodePlayerUrl } from '@/lib/episode-timeline-server';
@@ -150,10 +152,40 @@ async function observedGET(request: NextRequest) {
       request.signal,
       AbortSignal.timeout(6_500),
     ]);
-    const results = await searchKodikByShikimoriId(shikimoriId, {
+    let results = await searchKodikByShikimoriId(shikimoriId, {
       noStore: episode != null,
       signal,
     });
+
+    // Some Kodik materials have no Shikimori mapping. For a verified
+    // canonical AnimeBox movie only, retry by title without a type filter.
+    // Kodik title search can return unrelated entries, so require an exact
+    // normalized title alias (and matching year when both are available).
+    if (isMovie && filterKodikResultsForMovie(results).results.length === 0 && movieAnime) {
+      const aliases = [
+        movieAnime.title?.russian,
+        movieAnime.title?.english,
+        movieAnime.title?.romaji,
+        movieAnime.title?.native,
+        movieAnime.russian,
+        movieAnime.name,
+        ...(Array.isArray(movieAnime.synonyms) ? movieAnime.synonyms : []),
+      ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+      const primaryTitle = movieAnime.title?.russian || movieAnime.russian || movieAnime.name ||
+        movieAnime.title?.english || movieAnime.title?.romaji || '';
+      const originalTitle = movieAnime.title?.romaji || movieAnime.title?.english || movieAnime.title?.native || null;
+
+      if (primaryTitle || originalTitle) {
+        const titleResults = await searchKodikByTitle(primaryTitle, originalTitle, {
+          noStore: episode != null,
+          signal,
+        });
+        results = titleResults.filter((item) =>
+          matchesKodikMovieTitle(item, aliases, movieAnime.startDate?.year ?? null),
+        );
+      }
+    }
+
     const lookupMs = Date.now() - providerStartedAt;
 
     await reportProviderAttempt({
