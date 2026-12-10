@@ -62,6 +62,7 @@ export function matchesKodikMovieTitle(
 
   const candidateTitles = [item.title, item.title_orig, item.other_title]
     .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .flatMap((value) => value.split(/[\\/|;]/))
     .map(normalizeKodikTitle);
 
   if (!candidateTitles.some((value) => aliases.has(value))) return false;
