@@ -32,6 +32,7 @@ import {
 } from '@/lib/anime-storage';
 
 import EpisodeList from '@/components/EpisodeList';
+import { canOpenTitlePlayer, isMovieFormat } from '@/lib/player-title-policy';
 
 type LatestWatchState = {
   episode: number;
@@ -80,13 +81,16 @@ function getAvailableEpisodes(
 }
 
 function useEpisodeAvailability(anime: Anime) {
-  const metadataCount = getAvailableEpisodes(anime);
+  const isMovie = isMovieFormat(anime.format ?? anime.kind);
+  const metadataCount = isMovie ? 1 : getAvailableEpisodes(anime);
   const [availability, setAvailability] =
     useState<EpisodeAvailabilityResponse | null>(
       () => peekEpisodeAvailability(anime.id),
     );
 
   useEffect(() => {
+    if (isMovie) return;
+
     let active = true;
     const controller = new AbortController();
     const cached = peekEpisodeAvailability(anime.id);
@@ -124,26 +128,26 @@ function useEpisodeAvailability(anime: Anime) {
       active = false;
       controller.abort();
     };
-  }, [anime.id]);
+  }, [anime.id, isMovie]);
 
-  const count =
-    availability?.status === 'available'
+  const count = isMovie
+    ? 1
+    : availability?.status === 'available'
       ? availability.maxEpisode
       : null;
 
-  const playable = Boolean(
-    availability?.status === 'available' &&
-    count &&
-    count > 0,
-  );
+  const playable = canOpenTitlePlayer(
+    anime.format ?? anime.kind,
+    availability?.status,
+  ) && (isMovie || Boolean(count && count > 0));
 
   return {
     availability,
     count,
-    pending: availability === null,
+    pending: !isMovie && availability === null,
     playable,
-    unavailable: availability?.status === 'unavailable',
-    unknown: availability?.status === 'unknown',
+    unavailable: !isMovie && availability?.status === 'unavailable',
+    unknown: !isMovie && availability?.status === 'unknown',
     metadataCount,
   };
 }
@@ -292,8 +296,9 @@ export default function AnimeDetailControls({
       )
     : Math.max(serverEpisode ?? fallbackEpisode, 1);
 
-  const progressText =
-    availableEpisodes
+  const progressText = isMovie
+    ? 'Фильм'
+    : availableEpisodes
       ? `${Math.min(
           progress,
           availableEpisodes,
@@ -353,7 +358,11 @@ export default function AnimeDetailControls({
           }
         >
           <span aria-hidden="true" className={cinema.playIcon}>▶</span>{' '}
-          {episodeAvailabilityPending
+          {isMovie
+            ? watchState && !watchState.completed
+              ? 'Продолжить фильм'
+              : 'Смотреть фильм'
+            : episodeAvailabilityPending
             ? 'Проверяем плеер…'
             : playbackUnknown
               ? 'Источник временно недоступен'
@@ -445,7 +454,7 @@ export default function AnimeDetailControls({
           </div>
         )}
 
-      {showEpisodes &&
+      {showEpisodes && !isMovie &&
         (availableEpisodes || episodeAvailabilityPending || episodesUnavailable || playbackUnknown) && (
         <section className="detail__section mt-10">
           <div className="detail__section-header">
