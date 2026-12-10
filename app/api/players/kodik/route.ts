@@ -2,8 +2,10 @@ import { after, NextRequest, NextResponse } from 'next/server';
 
 import {
   filterKodikResultsForEpisode,
+  filterKodikResultsForMovie,
   searchKodikByShikimoriId,
 } from '@/lib/kodik-episode-availability';
+import { isMovieFormat } from '@/lib/player-title-policy';
 import { enforceIpRateLimit } from '@/lib/api-rate-limit';
 import { resolveAnimeRoute } from '@/lib/anime-route';
 import { recordEpisodePlayerUrl } from '@/lib/episode-timeline-server';
@@ -32,6 +34,7 @@ async function observedGET(request: NextRequest) {
   const episodeParam = request.nextUrl.searchParams.get('episode');
   const animeIdParam = request.nextUrl.searchParams.get('animeId');
   const seasonParam = request.nextUrl.searchParams.get('season');
+  const movieRequested = request.nextUrl.searchParams.get('format')?.trim().toUpperCase() === 'MOVIE';
 
   if (!shikimoriIdParam || !/^\d+$/.test(shikimoriIdParam)) {
     return NextResponse.json(
@@ -54,6 +57,18 @@ async function observedGET(request: NextRequest) {
       { status: 400 },
     );
   }
+
+  // Treat `format=MOVIE` only as a hint. The canonical AnimeBox record and
+  // Shikimori id must agree before accepting Kodik's one-shot /video entries.
+  const movieAnime =
+    movieRequested && animeId != null && Number.isSafeInteger(animeId) && animeId > 0
+      ? await resolveAnimeRoute(String(animeId)).catch(() => null)
+      : null;
+  const isMovie = Boolean(
+    movieAnime &&
+    isMovieFormat(movieAnime.format ?? movieAnime.kind) &&
+    Number(movieAnime.idMal ?? movieAnime.mal_id ?? 0) === shikimoriId,
+  );
 
   const providerDecision = await getProviderDecision('kodik', {
     animeId,
@@ -152,7 +167,9 @@ async function observedGET(request: NextRequest) {
             maxEpisode: null,
             results,
           }
-        : filterKodikResultsForEpisode(results, episode);
+        : isMovie
+          ? filterKodikResultsForMovie(results)
+          : filterKodikResultsForEpisode(results, episode);
 
     const seen = new Set<string>();
     const translations = filtered.results
@@ -184,7 +201,7 @@ async function observedGET(request: NextRequest) {
 
       after(async () => {
         try {
-          const anime = await resolveAnimeRoute(String(animeId));
+          const anime = movieAnime ?? await resolveAnimeRoute(String(animeId));
           const expectedMalId = Number(anime?.idMal ?? anime?.mal_id ?? 0);
 
           if (anime && expectedMalId === shikimoriId) {
@@ -204,7 +221,7 @@ async function observedGET(request: NextRequest) {
       {
         name: 'Kodik',
         status:
-          episode == null
+          episode == null || isMovie
             ? translations.length > 0
               ? 'available'
               : 'unavailable'
