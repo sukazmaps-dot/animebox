@@ -37,6 +37,7 @@ import { animeContentFacts } from '@/lib/anime-content-intelligence';
 import { formatAnimeScore, normalizedAnimeScore } from '@/lib/anime-score';
 import { SITE_URL } from '@/lib/seo-config';
 import { getPlaybackRestriction } from '@/lib/copyright-server';
+import { isMovieFormat } from '@/lib/player-title-policy';
 import {
   buildAnimeMetadata,
   buildAnimeStructuredData,
@@ -181,6 +182,7 @@ export default async function AnimePage({
 
   const numericId =
     resolved.id;
+  const isMovie = isMovieFormat(resolved.format ?? resolved.kind);
 
   const copyrightRestriction = await getPlaybackRestriction({
     animeId: numericId,
@@ -537,7 +539,7 @@ export default async function AnimePage({
 
         <div className={layout.mainColumn}>
           <div className={`${layout.primaryGrid} ${playbackRestricted ? layout.solo : ''}`}>
-          {!playbackRestricted && (
+          {!playbackRestricted && !isMovie && (
             <section className={layout.episodes} aria-labelledby="anime-episodes-title">
               <div className={layout.sectionHead}>
                 <h2 id="anime-episodes-title">Сезоны и эпизоды</h2>
