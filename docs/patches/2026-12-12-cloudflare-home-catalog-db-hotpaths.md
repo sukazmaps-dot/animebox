@@ -173,6 +173,15 @@ ID выбираются отдельно, затем документы соед
 
 Если индекс не используется либо регрессионные ID изменились, миграцию не считать принятой.
 
+## 5.4 Exact slug lookup indexes
+
+PostgreSQL statement statistics showed roughly 99k exact-slug reads in each of `anime_search_documents` and `anime_catalog`. The former had no B-tree slug index and its `EXPLAIN ANALYZE` showed Seq Scan over 5,970 rows, 1,176 shared buffers and approximately 939 ms in one observed run. Both tables contain duplicate slugs, so use non-unique indexes only:
+
+- `anime_search_documents(slug) INCLUDE (anime_id)`;
+- `anime_catalog(slug) INCLUDE (id)`.
+
+The indexes were applied in migration `20261211193752 / catalog_slug_lookup_indexes_v1`. Verification showed Index Only Scan on both tables, zero heap fetches, 3 shared pages (1 hit + 2 read) and approximately 2.6 ms / 2.5 ms respectively. These are single-query observations, not percentile measurements.
+
 ## 6. Короткие поисковые запросы
 
 ### 6.1 Ограничение локального поиска
@@ -316,11 +325,14 @@ SQL validation:
 
 ### Выполнено
 
+- Дополнительно применена миграция `20261211193752 / catalog_slug_lookup_indexes_v1`: неуникальные покрывающие B-tree индексы точных slug lookup на обеих публичных таблицах каталога.
+
 - Подтверждён действующий Worker: `animebox-opennext-preview`; доменные Worker Routes не менялись.
 - В отдельной ветке подготовлены изменения короткого поиска, кэша публичных сохранённых страниц, тестовые контракты и данное ТЗ.
 - SQL-функция `search_anime_hybrid_lexical_v4(text, integer)` заменена миграцией `20261211193136_search_v4_indexed_candidates_v1`. Именно эту версию Supabase записал в migration history; файл репозитория использует тот же префикс версии.
 - После применения подтверждено: функция остаётся `SECURITY INVOKER`; `anon` и `authenticated` не имеют EXECUTE; `service_role` имеет EXECUTE.
 - Проверочный `EXPLAIN ANALYZE` candidate retrieval использует `anime_search_documents_search_trgm_idx` и PK lookup, время конкретного запуска — около 36 мс.
+- Exact slug lookups после второй миграции используют Index Only Scan с 0 heap fetches; контрольные планы — около 2.6 мс для `anime_search_documents` и 2.5 мс для `anime_catalog`.
 - Повторная проверка 20 русских и английских запросов: 0 удалённых и 0 добавленных candidate IDs относительно старого предиката.
 - `EXPLAIN ANALYZE` полного RPC после применения: первый запуск около 2,13 с, повторный контрольный запуск около 463 мс. Это отдельные наблюдения при меняющейся нагрузке, не p95 и не гарантия скорости каждого запроса.
 - Проверочный вызов вернул 20 Naruto результатов с прежними полями и типами совпадения; точный «Наруто» остался первым с score 1.000.
