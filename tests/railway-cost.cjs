@@ -72,6 +72,25 @@ const req = (name, signal) => ({nextUrl: new URL('https://example.test/api/image
   url: name.startsWith('http') ? name : 'https://s4.anilist.co/' + name, fallback: 'error',
 })), signal});
 async function imageChecks() {
+  // Cloudflare Workers cannot load the optional native sharp optimizer.
+  // A request carrying optimize=webp must still serve its validated original.
+  const previousRuntime = process.env.ANIMEBOX_RUNTIME;
+  try {
+    process.env.ANIMEBOX_RUNTIME = 'cloudflare';
+    const cloudflareRoute = imageRoute(async () => new Response('original', {
+      headers: {'content-type': 'image/jpeg', 'content-length': '8'},
+    }));
+    const optimizedRequest = req('cloudflare-optimized');
+    optimizedRequest.nextUrl.searchParams.set('optimize', 'webp');
+    const cloudflareImage = await cloudflareRoute.GET(optimizedRequest);
+    assert.equal(cloudflareImage.status, 200);
+    assert.equal(cloudflareImage.headers.get('content-type'), 'image/jpeg');
+    assert.equal(await cloudflareImage.text(), 'original');
+  } finally {
+    if (previousRuntime === undefined) delete process.env.ANIMEBOX_RUNTIME;
+    else process.env.ANIMEBOX_RUNTIME = previousRuntime;
+  }
+
   let calls = 0, active = 0, peak = 0;
   const route = imageRoute(async (_, init) => {
     assert(init.signal); calls++; active++; peak = Math.max(peak, active);
@@ -138,6 +157,42 @@ async function jikanChecks() {
     for(let i=0;i<2;i++) {const r=await route.GET(request('2')); assert.equal(r.status,503); assert.match(r.headers.get('cache-control'),/no-store/);}
     assert.equal(calls,3);
     assert.equal((await route.GET(request('0'))).status,400);
+
+    let posterCalls = 0;
+    const mockNextResponse = {
+      json: (body, init) => Response.json(body, init),
+      redirect: (url, init = {}) => {
+        const headers = new Headers(init.headers);
+        headers.set('location', String(url));
+        return new Response(null, {status: init.status ?? 307, headers});
+      },
+    };
+    const posterRoute = load('app/api/jikan/anime/[malId]/poster/route.ts', {
+      'next/server': {NextResponse: mockNextResponse},
+    });
+    const posterRequest = id => new Request(`https://example.test/api/jikan/anime/${id}/poster`);
+    const params = id => ({params: Promise.resolve({malId:id})});
+    global.fetch = async () => {
+      posterCalls++;
+      await delay(1);
+      return Response.json({data:{images:{webp:{
+        large_image_url:'https://cdn.myanimelist.net/images/anime/2/59415l.jpg',
+      }}}});
+    };
+    const posters = await Promise.all(Array.from({length:20}, () =>
+      posterRoute.GET(posterRequest('59415'), params('59415'))));
+    assert(posters.every(response => response.status === 307));
+    assert.equal(posterCalls, 1, 'concurrent Jikan poster lookups share one cached request');
+    const posterLocation = posters[0].headers.get('location');
+    assert(posterLocation?.startsWith('https://example.test/api/image?'));
+    assert.match(decodeURIComponent(posterLocation), /cdn\.myanimelist\.net/);
+    assert.equal((await posterRoute.GET(posterRequest('0'), params('0'))).status, 400);
+
+    global.fetch = async () => Response.json({data:{images:{webp:{
+      large_image_url:'https://attacker.example/poster.jpg',
+    }}}});
+    const rejectedPoster = await posterRoute.GET(posterRequest('59416'), params('59416'));
+    assert.equal(rejectedPoster.status, 404, 'untrusted poster hosts are rejected');
   } finally {global.fetch = originalFetch;}
 }
 if (require.main === module) {

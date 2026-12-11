@@ -9,7 +9,7 @@ import {
 } from '@/lib/notifications-server';
 
 import { beginOperationalJob } from '@/lib/operational-job-server';
-import { isCronAuthorized } from '@/lib/server-request-auth';
+import { getCronAuthorizationDiagnostics, isCronAuthorized } from '@/lib/server-request-auth';
 import { createSystemJobObserver } from '@/lib/system-observability-server';
 
 export const runtime = 'nodejs';
@@ -21,6 +21,17 @@ const LOOKBACK_SECONDS = 48 * 60 * 60;
 const FUTURE_GRACE_SECONDS = 60;
 const MAX_PAGES = 8;
 const RETRY_AFTER_MS = 10 * 60 * 1000;
+
+function unauthorizedCronResponse(request: Request) {
+  console.warn('[Episode notifications] cron request rejected', {
+    method: request.method,
+    ...getCronAuthorizationDiagnostics(request),
+  });
+  return Response.json(
+    { ok: false, error: 'unauthorized' },
+    { status: 401, headers: { 'Cache-Control': 'no-store' } },
+  );
+}
 
 const AIRING_QUERY = `
   query EpisodeNotificationSchedule(
@@ -223,12 +234,7 @@ function scheduleTitle(item: AiringItem) {
 }
 
 export async function POST(request: Request) {
-  if (!isCronAuthorized(request)) {
-    return Response.json(
-      { ok: false, error: 'unauthorized' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
+  if (!isCronAuthorized(request)) return unauthorizedCronResponse(request);
 
   const startedAt = Date.now();
   const observer = createSystemJobObserver('episode-notifications');
@@ -504,7 +510,11 @@ export async function POST(request: Request) {
             buttonText: `▶ Смотреть ${schedule.episode} серию`,
           });
 
-          const { error } = await admin
+          // Telegram has accepted the message at this point. Count the external
+          // delivery before persisting it, and never turn a DB write failure into
+          // a Telegram send failure (which could cause a duplicate on the next run).
+          sent += 1;
+          const { error: deliveryPersistError } = await admin
             .from('notification_deliveries')
             .update({
               status: 'sent',
@@ -514,8 +524,15 @@ export async function POST(request: Request) {
             })
             .eq('id', deliveryId);
 
-          if (error) throw error;
-          sent += 1;
+          if (deliveryPersistError) {
+            failed += 1;
+            console.error('[Episode notifications] Telegram accepted but delivery state could not be saved:', {
+              userId: subscription.user_id,
+              animeId: subscription.anime_id,
+              episode: schedule.episode,
+              code: 'delivery_state_persist_failed',
+            });
+          }
         } catch (error) {
           failed += 1;
 
@@ -524,12 +541,13 @@ export async function POST(request: Request) {
               ? error.code
               : 'telegram_send_failed';
 
+          // A timeout/network failure may happen after Telegram accepted the send.
+          // Keep it pending for the existing cooldown to avoid an immediate duplicate.
           await admin
             .from('notification_deliveries')
-            .update({
-              status: 'failed',
-              error_code: code,
-            })
+            .update(code === 'telegram_timeout' || code === 'telegram_network_error'
+              ? { error_code: code }
+              : { status: 'failed', error_code: code })
             .eq('id', deliveryId);
 
           if (code === 'telegram_write_access_required') {

@@ -109,7 +109,7 @@ async function images() {
     '@/lib/use-visible-image-recovery': compile('lib/use-visible-image-recovery.ts', {
       '@/lib/media-warmup-client': {observeVisibleViewportMedia: () => () => {}},
     }),
-    '@/lib/image-service': { getImageCandidates: image => image ? sources.slice(0, -1) : [], getImageMediaSrcSet: () => undefined, getImageCandidateMediaSrcSet: () => undefined },
+    '@/lib/image-service': { getImageCandidates: image => image ? sources.slice(0, -1) : [], buildImageRecoveryChain: candidates => candidates, getImageMediaSrcSet: () => undefined, getImageCandidateMediaSrcSet: () => undefined },
     '@/lib/media-warmup-client': { observeNearViewportMedia: () => () => {} },
     '@/lib/media-edge-health-client': {
       getMediaEdgeRetryAfterMs: () => cooldown, getMediaEdgeHealthRevision: () => 0, getMediaEdgeHealthServerRevision: () => 0,

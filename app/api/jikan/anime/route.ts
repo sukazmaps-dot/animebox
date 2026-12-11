@@ -62,6 +62,18 @@ export async function GET(request: NextRequest) {
       {error: 'Jikan API error', status: result.status},
       {status: result.status, headers: privateNoStoreHeaders()},
     );
+    if (request.nextUrl.searchParams.get('format') === 'image') {
+      const source = result.poster.original || result.poster.preview;
+      const target = new URL('/api/image', request.url);
+      target.searchParams.set('url', source);
+      target.searchParams.set('fallback', 'error');
+      target.searchParams.set('optimize', 'webp');
+      const redirectHeaders = new Headers(headers);
+      redirectHeaders.set('Location', target.toString());
+      redirectHeaders.set('X-AnimeBox-Poster-Recovery', 'jikan-mal');
+      return new NextResponse(null, { status: 302, headers: redirectHeaders });
+    }
+
     return NextResponse.json(result.poster, {headers});
   } catch (error) {
     console.error('Jikan proxy error:', error);

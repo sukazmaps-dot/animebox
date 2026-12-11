@@ -36,7 +36,7 @@ const setFor=src=>src.startsWith('https://media.')?src+' 360w':undefined;
 const mocks={
   '@/lib/image-service':{
     getImageCandidates:image=>image?.candidates??[],getImageMediaSrcSet:image=>setFor(image?.candidates?.[0]??''),
-    getImageCandidateMediaSrcSet:setFor,buildImageCandidateChain:sources=>sources,
+    getImageCandidateMediaSrcSet:setFor,buildImageCandidateChain:sources=>sources,buildImageRecoveryChain:(sources,reserved=[])=>[...sources,...reserved],
     getRawImageMediaSrcSet:sources=>setFor(sources[0]??''),
   },
   '@/lib/media-edge-health-client':{
@@ -94,7 +94,7 @@ async function unmount() {await act(async()=>tree.unmount());assert.equal(timers
   assert.equal(host().props['data-image-last-failure-reason'],'timeout');
   await advance(9_500);assert.equal(image().props.src,direct);
   await advance(7_500);assert.equal(image().props.src,alternate);
-  await advance(500);assert.equal(state(),'fallback','one pass is capped at 24 seconds of visible foreground time');
+  await advance(7_500);assert.equal(state(),'fallback','one pass is capped by the expanded 40-second visible foreground budget');
   assert.equal(host().props['data-image-request-state'],'exhausted');
   await unmount();
 
