@@ -1,4 +1,7 @@
 -- AnimeBox: indexed candidate retrieval for the public lexical search RPC.
+-- Initialize pg_trgm extension GUC ownership in this backend before CREATE FUNCTION.
+select extensions.similarity('animebox', 'animebox');
+
 -- Preserve the RPC signature, result shape, scorer, thresholds and grants.
 --
 -- The previous predicate combined LIKE, full-string similarity (%) and
