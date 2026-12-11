@@ -233,7 +233,7 @@ export async function searchInstantLocalIndex(
   limit = 18,
 ): Promise<LocalAnimeSearchHit[]> {
   const normalized = normalizeSearchText(query);
-  if (normalized.length < 2) return [];
+  if (normalized.length < 3) return [];
 
   const safeLimit = Math.min(30, Math.max(4, limit));
   const { data, error } = await createSupabaseAdmin()
@@ -307,7 +307,7 @@ export async function searchLocalAnimeIndex(
   limit = 12,
 ): Promise<LocalAnimeSearchHit[]> {
   const normalized = normalizeSearchText(query);
-  if (normalized.length < 2) return [];
+  if (normalized.length < 3) return [];
 
   const variants = buildSearchQueryVariants(query).slice(0, 3);
   if (!variants.length) return [];

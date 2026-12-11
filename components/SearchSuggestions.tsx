@@ -52,7 +52,7 @@ export default function SearchSuggestions({
   const trimmedQuery = useMemo(() => query.trim(), [query]);
 
   useEffect(() => {
-    if (trimmedQuery.length < 2) {
+    if (trimmedQuery.length < 3) {
       queueMicrotask(() => {
         setItems([]);
         setOpen(false);
