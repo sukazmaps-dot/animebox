@@ -85,11 +85,11 @@
 ### 3.3 Накопленная статистика PostgreSQL
 
 На момент чтения `pg_stat_statements` (значения накопительные; дата последнего reset не установлена):
-- `search_anime_hybrid_lexical_v4`: 5 121 вызов, среднее около 2 348 мс;
+- `search_anime_hybrid_lexical_v4`: 5 121 вызов, среднее около 2 348 мс, 501 912 записанных temp blocks по 8 KiB (примерно 3.83 GiB накопительного spill);
 - чтение `anime_saved_playable_catalog`: один вариант 19 857 вызовов, среднее около 418 мс;
 - чтение `anime_availability`: 133 958 вызовов, среднее около 13,6 мс.
 
-Эти числа не являются метриками только за последние шесть минут и не должны трактоваться как текущий RPS.
+Счётчики накопительные: `pg_stat_database.stats_reset` был 25 августа 2026 года, `pg_stat_statements.stats_reset` — 15 сентября 2026 года. В `pg_stat_database` накоплено около 630 GB временных данных / 209 123 temp files (примерно 5.8 GB в день за период статистики). Это не данные только последних минут и не текущий RPS.
 
 ### 3.4 Воспроизведение тяжёлого SQL
 
@@ -129,7 +129,7 @@ select * from public.search_anime_hybrid_lexical_v4('naruto', 20);
 | saved catalog query | игнорировать отдельные токены короче 3 символов; если значимых токенов нет — не обращаться в БД | не выполнять wildcard scan по двум буквам |
 | tests/docs | добавить регрессионные проверки и журнал решения | закрепить SQL-план и ограничения |
 
-В этой фазе не требуется изменение структуры таблиц, колонок, RLS, grants, новых индексов, новых секретов или новых инфраструктурных сервисов.
+Не требуется изменение структуры таблиц/колонок, RLS, grants, секретов или инфраструктурных сервисов. Разрешены только три additive non-unique B-tree индекса exact slug lookup, подробно описанные в разделах 5.4–5.5.
 
 ## 5. SQL: индексный candidate retrieval
 
@@ -178,9 +178,23 @@ ID выбираются отдельно, затем документы соед
 PostgreSQL statement statistics showed roughly 99k exact-slug reads in each of `anime_search_documents` and `anime_catalog`. The former had no B-tree slug index and its `EXPLAIN ANALYZE` showed Seq Scan over 5,970 rows, 1,176 shared buffers and approximately 939 ms in one observed run. Both tables contain duplicate slugs, so use non-unique indexes only:
 
 - `anime_search_documents(slug) INCLUDE (anime_id)`;
-- `anime_catalog(slug) INCLUDE (id)`.
+- `anime_catalog(slug) INCLUDE (id)`;
+- `seo_anime_index(slug) INCLUDE (anime_id)` (migration `20261211194911 / seo_anime_index_slug_lookup_v1`).
 
 The indexes were applied in migration `20261211193752 / catalog_slug_lookup_indexes_v1`. Verification showed Index Only Scan on both tables, zero heap fetches, 3 shared pages (1 hit + 2 read) and approximately 2.6 ms / 2.5 ms respectively. These are single-query observations, not percentile measurements.
+
+## 5.5 SEO slug lookup index
+
+`pg_stat_statements` showed approximately 99,046 exact reads of `seo_anime_index` by `slug`, with a cumulative mean around 100 ms. The table had 9,613 live rows and no B-tree index on `slug`. One observed plan used Seq Scan and read 490 shared buffers (the tested value had no matching row, so all rows were checked).
+
+Production migration `20261211194911 / seo_anime_index_slug_lookup_v1` adds a non-unique covering index:
+
+```sql
+create index if not exists seo_anime_index_slug_lookup_idx
+  on public.seo_anime_index using btree (slug) include (anime_id);
+```
+
+No duplicate non-null slugs were observed in the production check, but the index remains deliberately non-unique so this performance patch does not introduce a new data-integrity constraint. Post-migration verification used Index Only Scan, zero heap fetches, two shared pages and approximately 3.99 ms for the controlled lookup. This is a single query measurement, not a p95.
 
 ## 6. Короткие поисковые запросы
 
@@ -265,7 +279,7 @@ SQL validation:
 ### SQL/БД
 - 4+ символа: план использует GIN trigram, не Seq Scan на `anime_search_documents`;
 - candidate IDs для регрессионного корпуса не меняются;
-- нет новых таблиц/индексов или grants;
+- нет новых таблиц/колонок/grants; добавляются только три неуникальных B-tree индекса exact slug lookup, описанные в ТЗ;
 - нет роста числа fallback-ветвей или дополнительных запросов при ошибке.
 
 ### API
@@ -295,7 +309,7 @@ SQL validation:
 1. Проверить изменения в отдельной GitHub ветке и создать PR в `main`.
 2. Прогнать тесты, TypeScript, lint и production build.
 3. Сверить SQL migration с фактической функцией на Supabase.
-4. Применить только SQL function migration; никаких table rewrite/DDL на данных.
+4. Применить SQL-функцию и три неуникальных B-tree индекса exact slug lookup; никаких table rewrite или миграции пользовательских данных.
 5. Перепроверить production RPC и GIN plan.
 6. После merge убедиться, что Cloudflare GitHub integration собирает нужный `main` commit именно в `animebox-opennext-preview`.
 7. Проверить Worker deployment, HTTP API и логи.
@@ -304,6 +318,7 @@ SQL validation:
 ## 12. Откат
 
 - SQL rollback: восстановить тело `search_anime_hybrid_lexical_v4` из предшествующей миграции `20261006113022_indexed_lexical_search_v4.sql` без изменения grants.
+- При необходимости откатить только индексную часть: `DROP INDEX IF EXISTS public.anime_search_documents_slug_lookup_idx;`, `DROP INDEX IF EXISTS public.anime_catalog_slug_lookup_idx;`, `DROP INDEX IF EXISTS public.seo_anime_index_slug_lookup_idx;`. Эти индексы не меняют строки данных; удаление может вернуть прежнюю нагрузку на exact slug reads.
 - Код rollback: revert PR commit(s) либо возврат предыдущих версий файлов.
 - Процессный cache очищается естественно при рестарте Worker; для экстренного отката не требуется удалять данные.
 - Не делать rollback всей Supabase миграционной истории и не менять domain routes.
@@ -325,14 +340,14 @@ SQL validation:
 
 ### Выполнено
 
-- Дополнительно применена миграция `20261211193752 / catalog_slug_lookup_indexes_v1`: неуникальные покрывающие B-tree индексы точных slug lookup на обеих публичных таблицах каталога.
+- Применены три production-миграции: `20261211193136 / search_v4_indexed_candidates_v1`, `20261211193752 / catalog_slug_lookup_indexes_v1` и `20261211194911 / seo_anime_index_slug_lookup_v1`.
 
 - Подтверждён действующий Worker: `animebox-opennext-preview`; доменные Worker Routes не менялись.
 - В отдельной ветке подготовлены изменения короткого поиска, кэша публичных сохранённых страниц, тестовые контракты и данное ТЗ.
 - SQL-функция `search_anime_hybrid_lexical_v4(text, integer)` заменена миграцией `20261211193136_search_v4_indexed_candidates_v1`. Именно эту версию Supabase записал в migration history; файл репозитория использует тот же префикс версии.
 - После применения подтверждено: функция остаётся `SECURITY INVOKER`; `anon` и `authenticated` не имеют EXECUTE; `service_role` имеет EXECUTE.
 - Проверочный `EXPLAIN ANALYZE` candidate retrieval использует `anime_search_documents_search_trgm_idx` и PK lookup, время конкретного запуска — около 36 мс.
-- Exact slug lookups после второй миграции используют Index Only Scan с 0 heap fetches; контрольные планы — около 2.6 мс для `anime_search_documents` и 2.5 мс для `anime_catalog`.
+- Exact slug lookups после индексных миграций используют Index Only Scan с 0 heap fetches; контрольные планы — около 2.6 мс для `anime_search_documents`, 2.5 мс для `anime_catalog` и 3.99 мс для `seo_anime_index`.
 - Повторная проверка 20 русских и английских запросов: 0 удалённых и 0 добавленных candidate IDs относительно старого предиката.
 - `EXPLAIN ANALYZE` полного RPC после применения: первый запуск около 2,13 с, повторный контрольный запуск около 463 мс. Это отдельные наблюдения при меняющейся нагрузке, не p95 и не гарантия скорости каждого запроса.
 - Проверочный вызов вернул 20 Naruto результатов с прежними полями и типами совпадения; точный «Наруто» остался первым с score 1.000.
