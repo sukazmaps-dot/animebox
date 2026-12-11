@@ -50,7 +50,7 @@ export function savedDocumentToAnime(row: SavedDocument): Anime {
   };
 }
 
-export async function getSavedCatalogPage(options: GetAnimesOptions) {
+async function loadSavedCatalogPage(options: GetAnimesOptions): Promise<SavedCatalogPage> {
   const limit = Math.min(50, Math.max(1, options.limit ?? 20));
   const page = Math.max(1, options.page ?? 1);
   const unsupportedFilters: string[] = [];
@@ -63,7 +63,13 @@ export async function getSavedCatalogPage(options: GetAnimesOptions) {
   const admin = createSupabaseAdmin();
   // The join in this view filters playable cards before pagination.
   let query = admin.from('anime_saved_playable_catalog').select(fields);
-  const words = normalizeSearchText(options.search ?? '').split(' ').filter(Boolean).slice(0, 12);
+  const normalizedSearch = normalizeSearchText(options.search ?? '');
+  const words = normalizedSearch.split(' ').filter(value => value.length >= 3).slice(0, 12);
+  // Two-character fragments are too broad for a public substring filter.
+  // The authoritative provider search remains available for short queries.
+  if (normalizedSearch && words.length === 0) {
+    return {anime: [], hasNextPage: false, unsupportedFilters};
+  }
   // Separate AND predicates; untrusted text never becomes a PostgREST expression.
   for (const word of words) query = query.ilike('search_text', `%${word}%`);
   const genres = options.genres?.length ? options.genres : options.genre != null ? [options.genre] : [];
@@ -129,6 +135,47 @@ export async function getSavedCatalogPage(options: GetAnimesOptions) {
     scanLimited: false,
     compatibility: false,
   };
+}
+
+type SavedCatalogPage = {
+  anime: Anime[];
+  hasNextPage: boolean;
+  unsupportedFilters: string[];
+  scanLimited?: boolean;
+  compatibility?: boolean;
+};
+
+// Public catalogue pages only. This is an isolate-local stale-if-error buffer,
+// not a cross-visitor cache for account state or playback authorization.
+const savedCatalogPageCache = createPublicResultCache<SavedCatalogPage>({
+  ttlMs: 20_000,
+  staleIfErrorMs: 90_000,
+  maxEntries: 64,
+  maxBytes: 6 * 1024 * 1024,
+  cacheWhen: page => page.anime.length > 0,
+});
+
+function savedCatalogPageCacheKey(options: GetAnimesOptions) {
+  const normalizedSearch = normalizeSearchText(options.search ?? '');
+  return JSON.stringify({
+    limit: Math.min(50, Math.max(1, options.limit ?? 20)),
+    page: Math.max(1, options.page ?? 1),
+    order: options.order ?? null,
+    status: options.status ?? null,
+    search: normalizedSearch,
+    genre: options.genre ?? null,
+    genres: options.genres ?? [],
+    tags: options.tags ?? [],
+    studioNames: options.studioNames ?? [],
+    year: options.year ?? null,
+    format: options.format ?? null,
+    season: options.season ?? null,
+  });
+}
+
+export function getSavedCatalogPage(options: GetAnimesOptions): Promise<SavedCatalogPage> {
+  const cacheKey = savedCatalogPageCacheKey(options);
+  return savedCatalogPageCache(cacheKey, () => loadSavedCatalogPage(options));
 }
 
 // One bounded query for the whole grid; only public title data enters this cache.
