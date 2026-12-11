@@ -46,6 +46,10 @@ require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFil
 async function main(){
   const {getSavedCatalogPage}=require('../lib/saved-catalog-server.ts');
   const first=await getSavedCatalogPage({limit:2,page:1,search:'Наруто'});
+  const callsAfterFirstPage=tableCalls.length;
+  const cachedFirst=await getSavedCatalogPage({limit:2,page:1,search:'Наруто'});
+  assert.deepEqual(cachedFirst.anime.map(x=>x.id),[2,4]);
+  assert.equal(tableCalls.length,callsAfterFirstPage,'same public catalogue page should reuse its bounded cache entry');
   const second=await getSavedCatalogPage({limit:2,page:2,search:'Naruto'});
   assert.deepEqual(first.anime.map(x=>x.id),[2,4]);assert.equal(first.hasNextPage,true);
   assert.deepEqual(second.anime.map(x=>x.id),[5,7]);assert.equal(second.hasNextPage,false);
