@@ -5,6 +5,7 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const migration = read('supabase/migrations/20261211193136_search_v4_indexed_candidates_v1.sql');
 const slugMigration = read('supabase/migrations/20261211193752_catalog_slug_lookup_indexes_v1.sql');
+const seoSlugMigration = read('supabase/migrations/20261211194911_seo_anime_index_slug_lookup_v1.sql');
 const searchIndex = read('lib/search-index-server.ts');
 const savedCatalog = read('lib/saved-catalog-server.ts');
 const instantRoute = read('app/api/search/instant/route.ts');
@@ -45,5 +46,8 @@ assert(slugMigration.includes('anime_catalog_slug_lookup_idx'), 'catalog must ha
 assert(slugMigration.includes('include (anime_id)'), 'search document slug lookup should cover anime_id');
 assert(slugMigration.includes('include (id)'), 'catalog slug lookup should cover id');
 assert(!/create unique index/i.test(slugMigration), 'duplicate slugs must remain supported by non-unique indexes');
+assert(seoSlugMigration.includes('seo_anime_index_slug_lookup_idx'), 'SEO slug lookup must have a B-tree index');
+assert(seoSlugMigration.includes('include (anime_id)'), 'SEO slug lookup should cover anime_id');
+assert(!/create unique index/i.test(seoSlugMigration), 'SEO slug lookup remains non-unique');
 
 console.log('PASS: indexed v4 candidate contract, exact slug indexes, short-query DB guard and bounded stale public catalog cache');
