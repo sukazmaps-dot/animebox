@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const migration = read('supabase/migrations/20261212190000_search_v4_indexed_candidates_v1.sql');
+const migration = read('supabase/migrations/20261211193136_search_v4_indexed_candidates_v1.sql');
 const searchIndex = read('lib/search-index-server.ts');
 const savedCatalog = read('lib/saved-catalog-server.ts');
 const instantRoute = read('app/api/search/instant/route.ts');
