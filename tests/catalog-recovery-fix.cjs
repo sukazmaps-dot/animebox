@@ -39,6 +39,28 @@ const stubs={
   '@/lib/upstream-resilience-server':{getUpstreamRuntimeSnapshot:()=>[{key:'anilist',circuit:providerShieldOpen?'open':'closed'},{key:'shikimori',circuit:'closed'}]},
   '@/lib/catalog-availability-server':{filterAnimeByAvailability:async items=>({items,refreshTargets:[]})},
   '@/lib/request-observability-server':{observeApiRoute:(_name,handler)=>handler},
+  '@/lib/public-result-cache': {
+    createPublicResultCache: options => {
+      const cache = new Map();
+      return async (key, load) => {
+        const now = Date.now();
+        const hit = cache.get(key);
+        if (hit && hit.expiresAt > now) return hit.value;
+        try {
+          const value = await load(new AbortController().signal);
+          if (options.cacheWhen(value)) {
+            cache.set(key, {value, expiresAt: Date.now() + options.ttlMs});
+          }
+          return value;
+        } catch (error) {
+          if (hit && hit.expiresAt + (options.staleIfErrorMs || 0) > Date.now()) {
+            return hit.value;
+          }
+          throw error;
+        }
+      };
+    },
+  },
 };
 Module._load=function(name,...args){return Object.hasOwn(stubs,name)?stubs[name]:originalLoad.call(this,name,...args);};
 Module._resolveFilename=function(name,...args){return originalResolve.call(this,name.startsWith('@/')?path.resolve(name.slice(2)):name,...args);};
