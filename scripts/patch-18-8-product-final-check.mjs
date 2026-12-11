@@ -277,9 +277,12 @@ if (frame.includes('seasonMark') || frame.includes('>S<')) {
   failures.push('season frame still renders the obsolete S marker');
 }
 
-need('deferred result modal', deferred, [
-  'SeasonRewardClaimModal',
-  'LEADERBOARD_REWARD_DELAY_MS',
+if (deferred.includes('SeasonRewardClaimModal') || deferred.includes('LEADERBOARD_REWARD_DELAY_MS')) {
+  failures.push('automatic global leaderboard reward modal must stay disabled');
+}
+
+need('manual reward claim remains available in Profile Studio', rewardsPanel, [
+  "body: JSON.stringify({ action: 'claim', rewardId: reward.id })",
 ]);
 
 need('Profile Studio direct edit', editor, [

@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { filterKodikMovieResults } from '@/lib/kodik-movie-results';
 import {
   isTransientUpstreamResponse,
   runWithUpstreamBudget,
@@ -20,6 +21,10 @@ export type KodikSearchResult = {
   id?: string;
   link?: string;
   type?: string;
+  title?: string;
+  title_orig?: string;
+  other_title?: string;
+  year?: number | string | null;
   translation?: KodikTranslation;
   last_episode?: number | string | null;
   episodes_count?: number | string | null;
@@ -255,6 +260,70 @@ export async function searchKodikByShikimoriId(
   }
 
   return playableResults(data.results ?? []);
+}
+
+export async function searchKodikByTitle(
+  title: string,
+  titleOrig?: string | null,
+  options: { signal?: AbortSignal; noStore?: boolean } = {},
+): Promise<KodikSearchResult[]> {
+  const token = process.env.KODIK_TOKEN?.trim();
+  if (!token) throw new KodikProviderError('KODIK_TOKEN is not configured');
+
+  // Keep title and title_orig as separate queries: Kodik documents them as
+  // different search fields, and combining them may over-constrain discovery.
+  const queries = [...new Set([title.trim(), titleOrig?.trim() ?? ''].filter(Boolean))];
+  if (queries.length === 0) return [];
+
+  const requestInit: RequestInit = options.noStore
+    ? { cache: 'no-store', signal: options.signal }
+    : { next: { revalidate: 60 * 30 }, signal: options.signal };
+
+  const responses = await Promise.all(queries.map(async (query) => {
+    const params = new URLSearchParams({ token, title: query, limit: '100' });
+    const response = await runWithUpstreamBudget(
+      'kodik',
+      () => fetch(`https://kodik-api.com/search?${params.toString()}`, requestInit),
+      {
+        signal: options.signal,
+        isFailure: isTransientUpstreamResponse,
+        abortIsFailure: false,
+      },
+    );
+
+    if (!response.ok) throw new KodikProviderError(`Kodik API HTTP ${response.status}`);
+
+    try {
+      const data = (await response.json()) as KodikSearchResponse;
+      return playableResults(data.results ?? []);
+    } catch (error) {
+      if (error instanceof KodikProviderError) throw error;
+      throw new KodikProviderError('Kodik returned invalid JSON');
+    }
+  }));
+
+  const unique = new Map<string, KodikSearchResult>();
+  for (const result of responses.flat()) {
+    const key = result.id || result.link || '';
+    if (key && !unique.has(key)) unique.set(key, result);
+  }
+  return [...unique.values()];
+}
+
+export function filterKodikResultsForMovie(
+  results: KodikSearchResult[],
+): {
+  status: KodikEpisodeAvailabilityStatus;
+  maxEpisode: number | null;
+  results: KodikSearchResult[];
+} {
+  const movies = filterKodikMovieResults(playableResults(results));
+
+  return {
+    status: movies.length > 0 ? 'available' : 'unavailable',
+    maxEpisode: movies.length > 0 ? 1 : null,
+    results: movies,
+  };
 }
 
 export function filterKodikResultsForEpisode(
