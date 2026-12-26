@@ -152,7 +152,7 @@ export default function LeaderboardClient() {
           <p>Сравни время просмотра с другими зрителями AnimeBox.</p>
           <div className={styles.heroMeta}><span>Топ-100</span><span>По подтверждённому времени просмотра</span></div>
           {data?.coverage && <p role="status">
-            {data.coverage.participantCount} участников · {data.season ? formatSeasonRange(data.season.startsAt, data.season.endsAt) : 'Всё время'} · UTC.
+            Участников: {data.coverage.participantCount} · {data.season ? formatSeasonRange(data.season.startsAt, data.season.endsAt) : 'Всё время'} · UTC.
             {!data.coverage.complete && ' История периода неполная: время может быть занижено.'}
           </p>}
         </div>
@@ -193,6 +193,7 @@ export default function LeaderboardClient() {
                     if (item === period) return;
                     setLoading(true);
                     setError('');
+                    setData(null);
                     setPeriod(item);
                   }}
                 >
@@ -259,7 +260,7 @@ export default function LeaderboardClient() {
           <span>{error}</span>
         </section>
       ) : loading ? (
-        <section className={styles.state} role="status">Собираем зал славы…</section>
+        <section className={styles.state} role="status">Загружаем рейтинг…</section>
       ) : data && data.entries.length === 0 ? (
         <section className={styles.state}>
           <strong>Пока никто не попал в рейтинг</strong>
