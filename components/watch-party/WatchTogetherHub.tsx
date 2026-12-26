@@ -358,10 +358,19 @@ export default function WatchTogetherHub() {
       )
         .then((anime) => {
           if (controller.signal.aborted) return;
-          setResults(anime);
+          // Providers can assign different internal IDs to the same MAL entry.
+          const ids = new Set<number>();
+          const malIds = new Set<number>();
+          setResults(anime.filter(item => {
+            const mal = item.idMal || item.mal_id || 0;
+            if (ids.has(item.id) || (mal > 0 && malIds.has(mal))) return false;
+            ids.add(item.id);
+            if (mal > 0) malIds.add(mal);
+            return true;
+          }));
         })
         .catch((loadError) => {
-          if (isAbortError(loadError)) return;
+          if (controller.signal.aborted || isAbortError(loadError)) return;
           setResults([]);
           setError('Не удалось загрузить аниме. Попробуй ещё раз.');
         })
