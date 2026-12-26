@@ -36,11 +36,16 @@ export function formatSeasonRange(startsAt: string, endsAt: string) {
       timeZone: 'UTC',
     }).format(end);
 
-    if (start.getUTCDate() === 1 && end.getUTCDate() >= 27) {
+    if (start.getUTCDate() === 1 && exclusiveEnd.getTime() === Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1)) {
       return monthYear;
     }
 
-    return `${start.getUTCDate()}–${end.getUTCDate()} ${monthYear}`;
+    const lastDay = new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+    }).format(end);
+    return start.getUTCDate() === end.getUTCDate()
+      ? lastDay
+      : `${start.getUTCDate()}–${lastDay}`;
   }
 
   const formatter = new Intl.DateTimeFormat('ru-RU', {
