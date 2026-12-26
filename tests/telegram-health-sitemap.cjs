@@ -95,7 +95,11 @@ const route = compile('app/api/admin/telegram/health/route.ts', {
   assert.equal(diagnosisCalls,1);
   const animeRows = [{ anime_id:12345,slug:'unique-journey-12345',image_url:'https://s4.anilist.co/unique-12345.jpg?v=1&size=2',last_content_change_at:new Date(now).toISOString() }];
   const episodeRows = [{ anime_id:12345,episode_number:12,slug:'unique-journey-12345',thumbnail_url:'https://s4.anilist.co/unique-12345.jpg',last_content_change_at:new Date(now).toISOString() }];
+  const artwork = compile('lib/anime-artwork.ts', {
+    '@/lib/seo-config': compile('lib/seo-config.ts'),
+  });
   const sitemap=compile('app/sitemap-recent.xml/route.ts', {
+    '@/lib/anime-artwork': artwork,
     '@/lib/supabase/admin': { createSupabaseAdmin: () => ({ from: table => { const builder={ select:()=>builder,eq:()=>builder,gte:()=>builder,order:()=>builder,limit:async()=>({data:table==='seo_anime_index'?animeRows:episodeRows,error:null})};return builder;} }) },
     '@/lib/seo-config': { SITE_URL:'https://youranimebox.com' },
     '@/lib/copyright-seo-server': { copyrightEpisodeKey:(id,ep)=>`${id}:${ep}`,getCopyrightRestrictedEpisodeKeys:async()=>new Set() },
