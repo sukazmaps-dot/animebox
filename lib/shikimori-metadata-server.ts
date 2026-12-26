@@ -1,4 +1,5 @@
 import 'server-only';
+import { createPublicResultCache } from '@/lib/public-result-cache';
 import {createSupabaseAdmin} from '@/lib/supabase/admin';
 import type {Anime} from '@/types/anime';
 import {mergeAnimeImageSources} from '@/lib/anime-metadata-merge';
@@ -7,15 +8,32 @@ export type ShikimoriMetadata = {
   format:string|null;status:string|null;start_year:number|null;start_month:number|null;
   episodes:number|null;episodes_aired:number|null;score:number|null;genres:string[];studios:string[];
 };
-export async function readShikimoriMetadata(ids:number[]):Promise<Map<number,ShikimoriMetadata>>{
-  const result=new Map<number,ShikimoriMetadata>();
-  if(!ids.length)return result;
-  try{
-    const {data,error}=await createSupabaseAdmin().from('anime_shikimori_metadata').select('*')
-      .in('mal_id',[...new Set(ids)].slice(0,100)).abortSignal(AbortSignal.timeout(3000));
-    if(error)throw new Error(error.message);
-    for(const row of (data??[]) as ShikimoriMetadata[])result.set(Number(row.mal_id),row);
-  }catch(error){console.warn('SHIKIMORI_METADATA_READ_FAILED',error);}
+// Cache only public single-title reads. Keep batches as one database query.
+const single = createPublicResultCache<ShikimoriMetadata[]>({
+  ttlMs: 60_000, maxEntries: 512, maxBytes: 1024 * 1024,
+  cacheWhen: rows => rows.length <= 1,
+});
+
+async function readRows(ids: number[]) {
+  const {data, error} = await createSupabaseAdmin().from('anime_shikimori_metadata')
+    .select('mal_id,title_ru,title_romaji,description,poster_url,format,status,start_year,start_month,episodes,episodes_aired,score,genres,studios')
+    .in('mal_id', ids).abortSignal(AbortSignal.timeout(3000));
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ShikimoriMetadata[];
+}
+
+export async function readShikimoriMetadata(ids: number[]): Promise<Map<number, ShikimoriMetadata>> {
+  const result = new Map<number, ShikimoriMetadata>();
+  const unique = [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 100);
+  if (!unique.length) return result;
+  try {
+    const rows = unique.length === 1
+      ? await single(String(unique[0]), () => readRows(unique))
+      : await readRows(unique);
+    for (const row of rows) result.set(Number(row.mal_id), row);
+  } catch (error) {
+    console.warn('SHIKIMORI_METADATA_READ_FAILED', error);
+  }
   return result;
 }
 export function mergeShikimoriMetadata(anime:Anime,row:ShikimoriMetadata|undefined):Anime{
