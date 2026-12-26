@@ -671,11 +671,11 @@ export default function WatchTogetherHub() {
   const showRoomsSection = (roomsLoading && rooms.length === 0) || rooms.length > 0 || Boolean(roomsError);
 
   return (
-    <main className={styles.v2Page} data-dock={selected ? 'open' : undefined}>
+    <main className={styles.v2Page} data-ab-layout="rooms" data-dock={selected ? 'open' : undefined}>
       <header className={styles.v2Head}>
         <div className={styles.v2HeadCopy}>
-          <h1>Смотри аниме вместе с друзьями</h1>
-          <p>Выбери тайтл — и получи ссылку для друзей. Пауза и перемотка синхронны, есть чат.</p>
+          <h1 className="ab-page-title">Смотри аниме вместе с друзьями</h1>
+          <p>Выбери аниме и отправь друзьям ссылку. Пауза и перемотка работают у всех одновременно.</p>
         </div>
 
         <form className={styles.v2Join} onSubmit={joinInvite}>

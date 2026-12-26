@@ -141,14 +141,14 @@ export default function LeaderboardClient() {
     : null;
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-ab-layout="ranking">
       <section className={styles.hero}>
         <div className={styles.heroAura} aria-hidden="true" />
         <div className={styles.heroEmblem} aria-hidden="true"><Icon name="trophy" size={90} weight="regular" /></div>
 
         <div className={styles.heroCopy}>
           <span className={styles.eyebrow}><span /> AnimeBox · Рейтинг</span>
-          <h1>Твоё место в топе.</h1>
+          <h1 className="ab-page-title">Твоё место в топе.</h1>
           <p>Сравни время просмотра с другими зрителями AnimeBox.</p>
           <div className={styles.heroMeta}><span>Топ-100</span><span>По подтверждённому времени просмотра</span></div>
           {data?.coverage && <p role="status">

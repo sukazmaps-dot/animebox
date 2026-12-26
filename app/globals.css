@@ -4683,3 +4683,52 @@ body {
     transition: none !important;
   }
 }
+
+/* Public page headings. Keep scope explicit so player and profile typography
+   remain independent of the route and the CSS module loading order. */
+body h1.ab-page-title {
+  font-size: clamp(1.5rem, 2.4vw, 2rem) !important;
+  font-weight: 650 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -.03em !important;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  min-width: 0;
+}
+
+body [data-ab-layout] .ab-page-title + p {
+  max-inline-size: 65ch;
+  line-height: 1.5;
+}
+
+/* The outer page-content already supplies the horizontal gutter. */
+body .page-content [data-ab-layout] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+body .page-content [data-ab-layout="rooms"] {
+  padding-inline: 0;
+}
+
+body .page-content:has([data-home-layout="cinematic"]) {
+  padding-inline: 0;
+}
+
+@media (min-width: 981px) {
+  body .page-content:has([data-ab-layout]) {
+    padding-inline: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  body .page-content:has([data-ab-layout]:not([data-ab-layout="chat"])) {
+    padding-inline: 16px;
+  }
+  body [data-ab-layout="tracker"] .tracker-hero__brand > div {
+    min-width: 0;
+  }
+}

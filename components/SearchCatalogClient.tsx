@@ -1091,9 +1091,9 @@ export default function SearchCatalogClient({
   ]);
 
   return (
-    <div className="search-page">
+    <div className="search-page" data-ab-layout="catalog">
       <div className="page-heading">
-        <h1>Каталог</h1>
+        <h1 className="ab-page-title">Каталог</h1>
         <p>Найди историю под своё настроение.</p>
 
 
