@@ -51,7 +51,6 @@ export default function TrackerGuestEmptyState() {
         </motion.span>
       </div>
 
-      <span className="tracker-guest__eyebrow">МОЙ ТРЕКЕР</span>
       <h2>Собери свою коллекцию аниме</h2>
       <p>
         Войди, чтобы сохранять тайтлы, отмечать серии и продолжать просмотр

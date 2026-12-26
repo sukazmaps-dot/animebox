@@ -563,12 +563,12 @@ export default function GlobalChatV11Client({ initialPage }: { initialPage: Chat
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-ab-layout="chat">
       <section className={styles.chatPanel}>
         <header className={styles.header}>
           <div>
-            <span className={styles.eyebrow}>ANIMEBOX COMMUNITY · v1.1</span>
-            <h1>Общий чат</h1>
+            <span className={styles.eyebrow}>Сообщество</span>
+            <h1 className="ab-page-title">Общий чат</h1>
             <p>Общайся, отвечай, упоминай пользователей и показывай свой профиль.</p>
           </div>
           <div className={styles.headerStatus}>
