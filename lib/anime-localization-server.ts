@@ -20,6 +20,9 @@ const MAX_NEGATIVE_CACHE = 2_500;
 const providerRetryAfter = new Map<number, number>();
 
 type SearchLocalizationRow = {
+  format?: string | null;
+  start_year?: number | null;
+  poster_url?: string | null;
   title: string;
   aliases: string[] | null;
   description: string | null;
@@ -27,6 +30,8 @@ type SearchLocalizationRow = {
 };
 
 type CatalogLocalizationRow = {
+  format?: string | null;
+  start_year?: number | null;
   title: string;
   genres: string[] | null;
   total_episodes: number | null;
@@ -94,12 +99,12 @@ async function loadLocalLocalization(animeId: number) {
   const [documentResult, catalogResult, mappingResult] = await Promise.all([
     admin
       .from('anime_search_documents')
-      .select('title,aliases,description,updated_at')
+      .select('title,aliases,description,updated_at,format,start_year,poster_url')
       .eq('anime_id', animeId)
       .abortSignal(signal).maybeSingle(),
     admin
       .from('anime_catalog')
-      .select('title,genres,total_episodes,finished,poster_url')
+      .select('title,genres,total_episodes,finished,poster_url,format,start_year')
       .eq('id', animeId)
       .abortSignal(signal).maybeSingle(),
     admin
@@ -271,9 +276,8 @@ export async function getLocalAnimeDetailFallback(
 
   const description = cleanText(local.document?.description);
   const totalEpisodes = Number(local.catalog?.total_episodes ?? 0);
-  const poster = cleanText((local.catalog as CatalogLocalizationRow & {
-    poster_url?: string | null;
-  } | null)?.poster_url);
+  const poster = cleanText(local.catalog?.poster_url) || cleanText(local.document?.poster_url);
+  const year = local.catalog?.start_year ?? local.document?.start_year;
 
   const anime:Anime = {
     id: animeId,
@@ -300,7 +304,8 @@ export async function getLocalAnimeDetailFallback(
         : null,
     duration: null,
     status: local.catalog?.finished ? 'Вышло' : null,
-    format: null,
+    format: local.catalog?.format ?? local.document?.format ?? null,
+    startDate: year ? { year } : null,
     genres: local.catalog?.genres ?? [],
     studios: [],
     coverImage: poster

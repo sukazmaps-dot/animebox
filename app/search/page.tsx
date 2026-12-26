@@ -124,6 +124,9 @@ function CatalogDiscoveryLinks() {
           aria-label="Разделы каталога аниме"
           className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
         >
+          <Link href="/anime/movies" className="opacity-70 transition hover:opacity-100">
+            Аниме-фильмы
+          </Link>
           <Link href="/anime/ongoing" className="opacity-70 transition hover:opacity-100">
             Онгоинги
           </Link>

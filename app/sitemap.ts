@@ -19,6 +19,7 @@ import {
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const discoveryLandings: MetadataRoute.Sitemap = [
+    { url: `${SITE_URL}/anime/movies`, changeFrequency: 'daily', priority: 0.85 },
     { url: `${SITE_URL}/anime/ongoing`, changeFrequency: 'daily', priority: 0.85 },
     ...SEO_GENRE_LANDINGS.map((genre) => ({
       url: `${SITE_URL}/anime/genre/${genre.slug}`,

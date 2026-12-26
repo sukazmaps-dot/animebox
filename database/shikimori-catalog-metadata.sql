@@ -31,7 +31,7 @@ select d.anime_id,d.slug,
 from public.anime_search_documents d
 join public.anime_availability a on a.anime_id=d.anime_id
 left join public.anime_shikimori_metadata m on m.mal_id=a.mal_id
-where a.availability_status='playable' and a.max_episode>0
+where a.availability_status='playable' and (a.max_episode>0 or coalesce(d.format,m.format) in ('MOVIE','Фильм'))
   and nullif(btrim(coalesce(nullif(btrim(d.poster_url),''),m.poster_url)),'') is not null;
 revoke all on public.anime_saved_playable_catalog from public,anon,authenticated;
 grant select on public.anime_saved_playable_catalog to service_role;

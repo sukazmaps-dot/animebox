@@ -49,12 +49,15 @@ export async function getCompatibleSavedDocuments(options: GetAnimesOptions) {
     const rows = data ?? [];
     if (!rows.length) { exhausted = true; break; }
     const ids = rows.map(row => Number(row.anime_id)).filter(id => Number.isSafeInteger(id) && id > 0);
-    const availability = await admin.from('anime_availability').select('anime_id,mal_id')
-      .in('anime_id', ids).eq('availability_status', 'playable').gt('max_episode', 0).abortSignal(signal);
+    const availability = await admin.from('anime_availability').select('anime_id,mal_id,max_episode')
+      .in('anime_id', ids).eq('availability_status', 'playable').abortSignal(signal);
     if (availability.error) throw new Error('saved_availability_unavailable');
-    const available = new Map((availability.data ?? []).map(row => [Number(row.anime_id), row.mal_id]));
+    const available = new Map((availability.data ?? []).map(row => [Number(row.anime_id), row] as const));
     for (const row of rows) {
-      if (available.has(Number(row.anime_id))) playable.push({ ...row, mal_id: available.get(Number(row.anime_id)) });
+      const match = available.get(Number(row.anime_id));
+      if (match && (Number(match.max_episode) > 0 || formats.MOVIE.includes(row.format))) {
+        playable.push({ ...row, mal_id: match.mal_id });
+      }
     }
     if (rows.length < BATCH_SIZE) { exhausted = true; break; }
   }

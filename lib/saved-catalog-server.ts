@@ -33,7 +33,10 @@ export function savedDocumentToAnime(row: SavedDocument): Anime {
   return {
     id: Number(row.anime_id),
     idMal: Number.isSafeInteger(Number(row.mal_id)) && Number(row.mal_id) > 0 ? Number(row.mal_id) : null,
-    slug: row.slug || stableAnimeSlug(Number(row.anime_id), latin[0] || row.title),
+    // A year at the end of a legacy movie slug can be mistaken for an AniList ID.
+    slug: row.format && formatNames.MOVIE.includes(row.format)
+      ? stableAnimeSlug(Number(row.anime_id), row.provider_romaji || latin[0] || row.title)
+      : row.slug || stableAnimeSlug(Number(row.anime_id), latin[0] || row.title),
     title: { russian: row.title, romaji: row.provider_romaji || latin[0] || row.title, english: latin[1] || null },
     synonyms: row.aliases ?? [], description: row.description,
     genres: row.genres ?? [], tags: row.tags ?? [],
