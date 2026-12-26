@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import LeaderboardClient from '@/components/LeaderboardClient';
 
 export const metadata: Metadata = {
-  title: 'Лидерборд анимешников | AnimeBox',
+  title: 'Рейтинг зрителей',
   description: 'Топ-100 пользователей AnimeBox по подтверждённому времени просмотра.',
   robots: {
     index: false,
