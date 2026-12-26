@@ -91,6 +91,7 @@ export default function HomeScheduleSection() {
                 >
                   <HomeSchedulePoster
                     image={item.media.coverImage}
+                    malId={item.media.idMal}
                     title={title}
                     englishName={item.media.title.english || item.media.title.romaji}
                   />
@@ -104,12 +105,12 @@ export default function HomeScheduleSection() {
                     <strong title={title}>
                       {title}
                     </strong>
-                    <span>{item.episode == null ? 'Плановый выход' : `Эпизод ${item.episode}${item.timingKind ? ' · план' : ''}`}</span>
+                    <span>{item.episode == null ? 'Плановый выход' : `Эпизод ${item.episode}`}</span>
                   </div>
 
                   <span className={styles.time}>
                     {formatScheduleTime(item.airingAt)}
-                    <small>{item.timingKind ? 'План' : formatHomeScheduleCountdown(item.airingAt, clockNow)}</small>
+                    {(!item.timingKind || item.episode != null) && <small>{item.timingKind ? 'План' : formatHomeScheduleCountdown(item.airingAt, clockNow)}</small>}
                   </span>
                 </Link>
               );

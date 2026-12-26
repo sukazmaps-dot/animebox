@@ -41,6 +41,20 @@ const candidateSourceHost = candidate => {
   return source ? new URL(source).hostname : url.hostname;
 };
 const jikan = '/api/jikan/anime?malId=20&format=image';
+const art = load('lib/anime-artwork.ts');
+const sample = { coverImage: { medium: '//s4.anilist.co/m.jpg', large: '/anime-placeholder.svg' },
+  image: { original: '/system/animes/original/1.jpg', preview: 'https://cdn.myanimelist.net/p.jpg' } };
+assert.deepEqual(art.animePosterUrls(sample), ['https://s4.anilist.co/m.jpg','https://shikimori.one/system/animes/original/1.jpg','https://cdn.myanimelist.net/p.jpg']);
+assert.equal(art.seoImages({...sample, bannerImage:'https://s4.anilist.co/banner.jpg'})[0], 'https://s4.anilist.co/banner.jpg');
+assert.equal(art.publicArtwork('/api/private'),null);
+assert.equal(art.publicArtwork('javascript:alert(1)'),null);
+assert.equal(art.publicArtwork('https://user@host.test/a.jpg'),null);
+assert.equal(art.publicArtwork('http://shikimori.one/1.jpg'),'https://shikimori.one/1.jpg');
+assert.deepEqual(art.seoImages({coverImage:{large:'/anime-placeholder.svg'}}),[]);
+assert.deepEqual(art.animePosterUrls({coverImage:{extraLarge:'/a.jpg',fallbackUrls:['/a.jpg','/b.jpg']}}),['https://youranimebox.com/a.jpg','https://youranimebox.com/b.jpg']);
+assert.equal(service.normalizeImageUrl('//bad host/a'),null);
+assert.deepEqual(service.buildImageRecoveryChain(['/anime-placeholder.svg','/cover.jpg'],[jikan]),['/cover.jpg',jikan]);
+assert.deepEqual(service.buildImageRecoveryChain([],[jikan]),[jikan]);
 const recovery = service.buildImageRecoveryChain(candidates, [jikan]);
 const shikimoriIndex = recovery.findIndex(candidate => candidateSourceHost(candidate).endsWith('shikimori.io'));
 const jikanIndex = recovery.indexOf(jikan);

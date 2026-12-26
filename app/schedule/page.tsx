@@ -272,6 +272,7 @@ export default function SchedulePage() {
                             <div className="weekly-calendar__event-main">
                               <AnimeImage
                                 image={item.media.coverImage}
+                                malId={item.media.idMal}
                                 alt={title}
                                 englishName={
                                   item.media.title.english || item.media.title.romaji || undefined

@@ -38,6 +38,7 @@ import { formatAnimeScore, normalizedAnimeScore } from '@/lib/anime-score';
 import { SITE_URL } from '@/lib/seo-config';
 import { getPlaybackRestriction } from '@/lib/copyright-server';
 import { isMovieFormat } from '@/lib/player-title-policy';
+import { animePosterUrls, seoImages } from '@/lib/anime-artwork';
 import {
   buildAnimeMetadata,
   buildAnimeStructuredData,
@@ -100,11 +101,7 @@ export async function generateMetadata({
   const identity = getAnimeSeoIdentity(anime);
   const description =
     `Информация об аниме «${identity.pageHeading}» на AnimeBox. Воспроизведение для этого тайтла недоступно.`;
-  const images = [
-    anime.bannerImage,
-    anime.coverImage?.extraLarge,
-    anime.coverImage?.large,
-  ].filter((value): value is string => Boolean(value));
+  const images = seoImages(anime);
 
   return {
     title: `${identity.pageHeading} — информация об аниме`,
@@ -117,7 +114,7 @@ export async function generateMetadata({
       locale: 'ru_RU',
       title: `${identity.pageHeading} — информация об аниме`,
       description,
-      images: images.length ? images.map((url) => ({ url })) : undefined,
+      images: images.length ? images.map((url) => ({ url, alt: identity.pageHeading })) : undefined,
     },
     twitter: {
       card: 'summary_large_image',
@@ -195,7 +192,7 @@ export default async function AnimePage({
    */
 
   const malId =
-    resolved.idMal;
+    resolved.idMal ?? resolved.mal_id;
 
 
   /* =========================================================
@@ -251,10 +248,7 @@ export default async function AnimePage({
     genres:
       resolved.genres,
 
-    image: {
-      original: null,
-      preview: null,
-    },
+    image: resolved.image,
   };
 
 
@@ -262,38 +256,15 @@ export default async function AnimePage({
      Изображения
      ========================================================= */
 
+  const posters = animePosterUrls(resolved);
   const imageCascade =
     createImageCascade({
-      aniListExtraLarge:
-        aniList.coverImage
-          ?.extraLarge ??
-        null,
-
-      aniListLarge:
-        aniList.coverImage
-          ?.large ??
-        null,
-
-      aniListBanner:
-        aniList.bannerImage ??
-        null,
-
-      shikimoriOriginal:
-        anime.image?.original
-          ? `https://shikimori.one${anime.image.original}`
-          : null,
-
-      shikimoriPreview:
-        anime.image?.preview
-          ? `https://shikimori.one${anime.image.preview}`
-          : null,
+      aniListExtraLarge: posters[0],
+      aniListLarge: posters[1],
+      aniListBanner: aniList.bannerImage,
     });
 
-
-  const posterSources = [
-    ...imageCascade.posters,
-    '/anime-placeholder.svg',
-  ];
+  const posterSources = posters.map(url => url.startsWith(SITE_URL + '/') ? url.slice(SITE_URL.length) : url);
 
 
   const accentColor =

@@ -13,7 +13,7 @@ import {
 export function normalizeImageUrl(
   value?: string | null,
 ): string | null {
-  if (!value) return null;
+  if (typeof value !== 'string') return null;
 
   const raw = value.trim();
   if (!raw) return null;
@@ -25,16 +25,12 @@ export function normalizeImageUrl(
     return raw;
   }
 
-  if (raw.startsWith('//')) {
-    return `https:${raw}`;
-  }
-
-  if (raw.startsWith('/')) {
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
     return raw;
   }
 
   try {
-    const url = new URL(raw);
+    const url = new URL(raw.startsWith('//') ? 'https:' + raw : raw);
 
     if (
       url.protocol !== 'https:' &&
@@ -268,7 +264,7 @@ export function buildImageRecoveryChain(
 ): string[] {
   const unique = (values: Array<string | null | undefined>) =>
     Array.from(new Set(values.filter((value): value is string => Boolean(value))));
-  const existing = unique(candidates);
+  const existing = unique(candidates).filter(value => !value.startsWith('/anime-placeholder'));
   const media = existing.filter(isConfiguredMediaCandidate);
   const local = existing.filter(isLocalImageCandidate);
   const remote = existing.filter(value => !local.includes(value) && !media.includes(value));
@@ -296,6 +292,8 @@ export function buildImageRecoveryChain(
 
   return unique([
     ...primaryMedia,
+    // Without media variants, try the known poster before making a MAL lookup.
+    ...(primaryMedia.length ? [] : existing.slice(0, 1)),
     ...primaryIndependent,
     ...reservedFallbacks,
     ...remainingIndependent,
