@@ -112,7 +112,7 @@ export default function AnimeCard({
         </span>
 
         <span className="anime-card__state">
-          {episode ? `эп. ${episode}` : ongoing ? 'онгоинг' : year || formatLabel(anime.format)}
+          {formatLabel(anime.format) === 'Фильм' ? 'Фильм' : episode ? `эп. ${episode}` : ongoing ? 'онгоинг' : year || formatLabel(anime.format)}
         </span>
 
         <span className="anime-card__shine" aria-hidden="true" />

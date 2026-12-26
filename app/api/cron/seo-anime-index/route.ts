@@ -1,3 +1,4 @@
+import { createSupabaseAdmin } from '@/lib/supabase/admin';
 import { getSeoAnimeSourceShard } from '@/lib/seo-anilist';
 import { syncSeoAnimeSourceEntries } from '@/lib/seo-anime-index-server';
 import {
@@ -150,8 +151,26 @@ async function run(request: Request) {
       }
     }
 
+    // The movie registry has its own evidence, independent of episodic data
+    // and AniList. Manual repairs, including dry runs, must never invoke it.
+    const movieSlugs: string[] = [];
+    if (!catalogRepair.manual && manualShard == null && !permit.shouldStop(10_000)) {
+      try {
+        const { data, error } = await createSupabaseAdmin().rpc('repair_playable_movie_seo')
+          .abortSignal(AbortSignal.timeout(3000));
+        if (error) throw error;
+        for (const row of data ?? []) {
+          if (typeof row.inserted_slug === 'string') movieSlugs.push(row.inserted_slug);
+        }
+      } catch (error) {
+        catalogRecoveryFailed = true;
+        console.warn('[SEO anime index cron] Movie recovery unavailable:', error);
+      }
+    }
+
     const results = [];
     let budgetExhausted = false;
+    let providerDenied = false;
 
     // Sequential by design: SEO can wait for the next run. Playback cannot.
     for (const shard of shards) {
@@ -160,7 +179,16 @@ async function run(request: Request) {
         break;
       }
 
-      const entries = await getSeoAnimeSourceShard(shard);
+      let entries: Awaited<ReturnType<typeof getSeoAnimeSourceShard>>;
+      try {
+        entries = await getSeoAnimeSourceShard(shard);
+      } catch (error) {
+        if (manualShard != null || !(error instanceof Error) ||
+            error.message !== 'AniList SEO registry HTTP 403') throw error;
+        // Stop requesting a denied source, but publish locally recovered URLs.
+        providerDenied = true;
+        break;
+      }
       const synced = await syncSeoAnimeSourceEntries(entries, shard);
       results.push(synced);
     }
@@ -178,6 +206,7 @@ async function run(request: Request) {
       ...new Set(
         [
           ...results.flatMap((item) => item.changedSlugs),
+          ...movieSlugs,
           ...(catalogRecovery?.insertedSlugs ?? []),
         ].map((slug) => `${SITE_URL}/anime/${encodeURIComponent(slug)}`),
       ),
@@ -195,6 +224,8 @@ async function run(request: Request) {
 
     const summary = {
       sourceShards: shards,
+      recoveredMovies: movieSlugs.length,
+      providerDenied,
       catalogRecovery,
       catalogRecoveryFailed,
       completedShards: results.map((item) => item.sourceShard),
@@ -205,9 +236,9 @@ async function run(request: Request) {
       ...totals,
     };
 
-    if (budgetExhausted || catalogRecoveryFailed) {
+    if (providerDenied || budgetExhausted || catalogRecoveryFailed) {
       await observer.degraded(
-        budgetExhausted ? 'seo_index_budget_exhausted' : 'seo_catalog_recovery_failed',
+        providerDenied ? 'anilist_seo_registry_http_403' : budgetExhausted ? 'seo_index_budget_exhausted' : 'seo_catalog_recovery_failed',
         summary,
       );
     } else {
@@ -217,7 +248,7 @@ async function run(request: Request) {
     return Response.json(
       {
         ok: true,
-        degraded: budgetExhausted || catalogRecoveryFailed,
+        degraded: providerDenied || budgetExhausted || catalogRecoveryFailed,
         ...summary,
         results,
       },

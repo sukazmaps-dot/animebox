@@ -1,5 +1,5 @@
 export function isMovieFormat(format: unknown): boolean {
-  return typeof format === 'string' && format.trim().toUpperCase() === 'MOVIE';
+  return typeof format === 'string' && ['MOVIE', 'ФИЛЬМ'].includes(format.trim().toUpperCase());
 }
 
 /** A movie may enter discovery without an episodic-catalogue confirmation. */

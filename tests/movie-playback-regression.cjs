@@ -34,6 +34,9 @@ const {
 assert.equal(isMovieFormat('MOVIE'), true);
 assert.equal(isMovieFormat('movie'), true);
 assert.equal(isMovieFormat('TV'), false);
+assert.equal(isMovieFormat(' Фильм '), true);
+assert.equal(isMovieFormat('Спешл'), false);
+assert.equal(canOpenTitlePlayer('Фильм', null), true);
 assert.equal(canOpenTitlePlayer('MOVIE', 'unavailable'), true,
   'a movie must enter source discovery without an episodic-catalogue entry');
 assert.equal(canOpenTitlePlayer('TV', 'unavailable'), false,
