@@ -4710,23 +4710,26 @@ body .page-content [data-ab-layout] {
   min-width: 0;
 }
 
+body .page-content [data-ab-layout="tracker"],
 body .page-content [data-ab-layout="rooms"] {
   padding-inline: 0;
 }
 
-body .page-content:has([data-home-layout="cinematic"]) {
-  padding-inline: 0;
+/* Older shell breakpoints set physical padding with !important.
+   Retain the device insets even when HomePageShell owns the inner gutter. */
+html body .page-content:has([data-ab-layout], [data-home-layout="cinematic"]) {
+  --ab-route-gutter: clamp(16px, 2.5vw, 32px);
+  padding-left: max(var(--ab-route-gutter), var(--ab-shell-safe-left, 0px), env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(var(--ab-route-gutter), var(--ab-shell-safe-right, 0px), env(safe-area-inset-right, 0px)) !important;
 }
 
-@media (min-width: 981px) {
-  body .page-content:has([data-ab-layout]) {
-    padding-inline: 32px;
-  }
+html body .page-content:has([data-home-layout="cinematic"]) {
+  --ab-route-gutter: 0px;
 }
 
 @media (max-width: 720px) {
-  body .page-content:has([data-ab-layout]:not([data-ab-layout="chat"])) {
-    padding-inline: 16px;
+  html body .page-content:has([data-ab-layout="chat"]) {
+    --ab-route-gutter: 0px;
   }
   body [data-ab-layout="tracker"] .tracker-hero__brand > div {
     min-width: 0;
