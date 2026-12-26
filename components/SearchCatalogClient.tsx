@@ -330,7 +330,7 @@ export default function SearchCatalogClient({
       const detail = (event as CustomEvent<{ query?: unknown }>).detail;
       const next = typeof detail?.query === 'string' ? detail.query : '';
 
-      if (next !== liveQueryRef.current) {
+      if (next.trim() !== liveQueryRef.current.trim()) {
         // Make the previous authoritative request stale immediately instead
         // of waiting for the 90 ms debounced query state to catch up.
         requestSequenceRef.current += 1;
@@ -349,11 +349,16 @@ export default function SearchCatalogClient({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = liveQuery.trim();
+      // Typing and undoing within one debounce window cancelled the
+      // request, but setting the same query won't restart the effect.
+      if (next === query && activeCatalogControllerRef.current?.signal.aborted) {
+        setRetryNonce(current => current + 1);
+      }
       setQuery((current) => current === next ? current : next);
       setPageState(current => current.query === next ? current : { query: next, page: 1 });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [liveQuery]);
+  }, [liveQuery, query]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -555,10 +560,23 @@ export default function SearchCatalogClient({
             catalogSource: filters.status === 'upcoming' ? undefined : ('saved' as const),
           };
 
-          const payload = await getAnimesWithMeta(
+          let payload = await getAnimesWithMeta(
             requestOptions,
             { signal: controller.signal, refresh },
           );
+
+          // A saved substring miss isn't a definitive title miss. Reuse
+          // the availability-checked instant request, in either arrival order.
+          if (instantPromise && payload.catalogMeta?.source === 'saved' &&
+              !payload.anime.length && payload.pagination?.hasNextPage === false) {
+            const fallback = await waitForCurrentPreview(instantPromise, requestIsCurrent);
+            if (!fallback.current) return;
+            const excluded = new Set(payload.availabilityExcludedIds ?? []);
+            const items = fallback.preview?.items.filter(item => !excluded.has(item.id));
+            if (items?.length) {
+              payload = { ...payload, anime: items };
+            }
+          }
 
           // Partial saved responses do not cancel a slower verified preview.
           // Keep the saved page interactive without waiting for the instant lane.
@@ -764,11 +782,10 @@ export default function SearchCatalogClient({
   function applySearchQuery(nextValue: string) {
     const next = nextValue.replace(/\s+/g, ' ').trim();
 
-    if (next !== liveQueryRef.current) {
+    if (next !== liveQueryRef.current.trim()) {
       pageGate.block();
       requestSequenceRef.current += 1;
       activeCatalogControllerRef.current?.abort();
-      activeCatalogControllerRef.current = null;
     }
 
     startSearchTiming(searchTimingRef, next);
@@ -1183,7 +1200,7 @@ export default function SearchCatalogClient({
                 ? `${displayResults.length} найдено · уточняем…`
                 : refreshing
                   ? 'Ищем…'
-                  : `${displayResults.length} тайтлов`}
+                  : `Тайтлов: ${displayResults.length}`}
           </span>
         </div>
 
