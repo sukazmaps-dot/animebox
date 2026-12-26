@@ -53,7 +53,7 @@
   .loading, .empty { padding: 18px; }
   .placeholder { flex-basis: 96px; height: 144px; }
 }
-@media (max-width: 380px) { .heading { flex-wrap: wrap; gap: 0; } }
+@media (max-width: 420px) { .heading { flex-wrap: wrap; gap: 0 12px; } }
 
 /* An ordinary cover keeps its crisp 2:3 slot. The optional background
    reuses its small source as a soft atmosphere, never as a sharp upscaled art. */
