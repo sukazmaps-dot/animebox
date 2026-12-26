@@ -1,3 +1,4 @@
+import { publicArtwork } from '@/lib/anime-artwork';
 import type { MetadataRoute } from 'next';
 
 import { getSeoEpisodeShard } from '@/lib/seo-episodes';
@@ -38,6 +39,7 @@ export default async function sitemap({
           ),
       )
       .map((episode) => {
+        const image = publicArtwork(episode.image);
         const changedAt = episode.updatedAt
           ? new Date(episode.updatedAt)
           : null;
@@ -48,10 +50,10 @@ export default async function sitemap({
 
         return {
           url: `${SITE_URL}/anime/${encodeURIComponent(episode.slug)}/episode/${episode.episode}`,
-          lastModified: changedAt ?? undefined,
+          lastModified: changedAt && Number.isFinite(changedAt.getTime()) ? changedAt : undefined,
           changeFrequency: recent ? 'daily' : 'weekly',
           priority: recent ? 0.78 : 0.72,
-          images: episode.image ? [episode.image] : undefined,
+          images: image ? [image] : undefined,
         };
       });
   } catch (error) {

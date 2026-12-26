@@ -298,8 +298,11 @@ export function buildAnimeStructuredData(
   const identity = getAnimeSeoIdentity(anime);
   const description = buildAnimeSeoDescription(anime, identity);
   const aliases = uniqueStrings([...identity.aliases]).slice(0, 16);
-  const datePublished = anime.startDate?.year
-    ? `${anime.startDate.year}-${String(anime.startDate.month ?? 1).padStart(2, '0')}-${String(anime.startDate.day ?? 1).padStart(2, '0')}`
+  // Partial provider dates must not invent a premiere on January 1.
+  const { year, month, day } = anime.startDate ?? {};
+  const datePublished = year && month && day && month >= 1 && month <= 12 &&
+    day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+    ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     : undefined;
 
   const common = {

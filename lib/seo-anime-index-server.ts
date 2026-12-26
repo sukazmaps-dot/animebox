@@ -1,4 +1,5 @@
 import 'server-only';
+import { seoImages } from '@/lib/anime-artwork';
 
 import { createHash } from 'node:crypto';
 
@@ -74,13 +75,7 @@ function positiveInteger(value: unknown): number | null {
 }
 
 function primaryImage(anime: Anime): string | null {
-  return (
-    anime.bannerImage ||
-    anime.coverImage?.extraLarge ||
-    anime.coverImage?.large ||
-    anime.coverImage?.medium ||
-    null
-  );
+  return seoImages(anime)[0] ?? null;
 }
 
 function canonicalTitle(anime: Anime) {

@@ -16,10 +16,11 @@ export function buildStaticPageMetadata({
   index = true,
 }: StaticPageSeoOptions): Metadata {
   const canonical = new URL(path, SITE_URL).toString();
-  const socialTitle = `${title} | AnimeBox`;
+  const branded = /\bAnimeBox\b/i.test(title);
+  const socialTitle = branded ? title : `${title} | AnimeBox`;
 
   return {
-    title,
+    title: branded ? { absolute: title } : title,
     description,
     alternates: {
       canonical,

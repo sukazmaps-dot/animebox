@@ -1,3 +1,4 @@
+import { publicArtwork } from '@/lib/anime-artwork';
 import type { MetadataRoute } from 'next';
 
 import { getSeoAnimeIndexShard } from '@/lib/seo-anime-index-server';
@@ -27,13 +28,16 @@ export default async function sitemap({
   try {
     const items = await getSeoAnimeIndexShard(shard);
 
-    return items.map((anime) => ({
-      url: `${SITE_URL}/anime/${encodeURIComponent(anime.slug)}`,
-      lastModified: new Date(anime.lastContentChangeAt),
-      changeFrequency:
-        anime.status === 'RELEASING' ? 'daily' : 'weekly',
-      images: anime.imageUrl ? [anime.imageUrl] : undefined,
-    }));
+    return items.map((anime) => {
+      const image = publicArtwork(anime.imageUrl);
+      const changedAt = new Date(anime.lastContentChangeAt);
+      return {
+        url: `${SITE_URL}/anime/${encodeURIComponent(anime.slug)}`,
+        lastModified: Number.isFinite(changedAt.getTime()) ? changedAt : undefined,
+        changeFrequency: anime.status === 'RELEASING' ? 'daily' as const : 'weekly' as const,
+        images: image ? [image] : undefined,
+      };
+    });
   } catch (error) {
     // Never return HTTP 200 with an empty sitemap on an actual DB outage.
     // A failed response is retryable; a fake empty shard can be indexed.
