@@ -1,4 +1,5 @@
 import 'server-only';
+import { createPublicResultCache } from '@/lib/public-result-cache';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 
 type RouteRow = { id: number; slug: string };
@@ -8,9 +9,19 @@ const sources = [
   { table: 'seo_anime_index', id: 'anime_id' },
 ];
 
+const routes = createPublicResultCache<{route: RouteRow | null; failed: boolean}>({
+  ttlMs: 60_000, maxEntries: 1024, maxBytes: 256 * 1024,
+  cacheWhen: value => !value.failed && value.route !== null,
+});
+
 /** Recover pre-migration URLs without relying on the ephemeral SQLite registry. */
 export async function findPersistentAnimeRoute(slug: string): Promise<RouteRow | null> {
   if (!/^[a-z0-9-]{1,160}$/.test(slug)) return null;
+  const result = await routes(slug, () => resolveRoute(slug));
+  return result.route;
+}
+
+async function resolveRoute(slug: string) {
   const client = createSupabaseAdmin();
   const lookup = async (prefix: boolean) => {
     const results = await Promise.all(sources.map(async ({ table, id }) => {
@@ -36,8 +47,8 @@ export async function findPersistentAnimeRoute(slug: string): Promise<RouteRow |
     return { route: ids.size === 1 ? rows[0] : null, ambiguous: ids.size > 1, failed: results.some(result => result.error) };
   };
   const exact = await lookup(false);
-  if (exact.route || exact.ambiguous) return exact.route;
+  if (exact.route || exact.ambiguous) return exact;
   const prefix = await lookup(true);
   if (!prefix.route && (exact.failed || prefix.failed)) throw new Error('Persistent anime route lookup incomplete');
-  return prefix.route;
+  return { route: prefix.route, failed: exact.failed || prefix.failed };
 }
