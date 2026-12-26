@@ -1,3 +1,4 @@
+import { publicArtwork, seoImages } from '@/lib/anime-artwork';
 import type { Metadata } from 'next';
 
 import { getAnimeTitle } from '@/lib/anime-display';
@@ -207,15 +208,6 @@ export function buildAnimeSeoDescription(
   );
 }
 
-function seoImages(anime: Anime): string[] {
-  return uniqueStrings([
-    anime.bannerImage,
-    anime.coverImage?.extraLarge,
-    anime.coverImage?.large,
-    anime.coverImage?.medium,
-  ]);
-}
-
 export function animeSeoQualityScore(anime: Anime): number {
   if (anime.catalogEligible === false) return 0;
 
@@ -276,7 +268,7 @@ export function buildAnimeMetadata(anime: Anime, canonicalUrl: string): Metadata
       locale: 'ru_RU',
       title: `${identity.pageHeading} — смотреть онлайн`,
       description,
-      images: images.length ? images.map((url) => ({ url })) : undefined,
+      images: images.length ? images.map((url) => ({ url, alt: identity.pageHeading })) : undefined,
     },
     twitter: {
       card: 'summary_large_image',
@@ -306,8 +298,11 @@ export function buildAnimeStructuredData(
   const identity = getAnimeSeoIdentity(anime);
   const description = buildAnimeSeoDescription(anime, identity);
   const aliases = uniqueStrings([...identity.aliases]).slice(0, 16);
-  const datePublished = anime.startDate?.year
-    ? `${anime.startDate.year}-${String(anime.startDate.month ?? 1).padStart(2, '0')}-${String(anime.startDate.day ?? 1).padStart(2, '0')}`
+  // Partial provider dates must not invent a premiere on January 1.
+  const { year, month, day } = anime.startDate ?? {};
+  const datePublished = year && month && day && month >= 1 && month <= 12 &&
+    day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+    ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     : undefined;
 
   const common = {
@@ -316,7 +311,7 @@ export function buildAnimeStructuredData(
     alternateName: aliases.length ? aliases : undefined,
     description,
     url: canonicalUrl,
-    image: image || seoImages(anime)[0] || undefined,
+    image: publicArtwork(image) || seoImages(anime)[0] || undefined,
     genre: anime.genres?.length ? anime.genres : undefined,
     datePublished,
     inLanguage: 'ru-RU',

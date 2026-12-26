@@ -14,10 +14,10 @@ function formatLabel(
   if (!format) return 'Аниме';
 
   const labels: Record<string, string> = {
-    TV: 'TV',
-    'ТВ': 'TV',
-    TV_SHORT: 'TV Short',
-    'ТВ (Короткое)': 'TV Short',
+    TV: 'ТВ',
+    'ТВ': 'ТВ',
+    TV_SHORT: 'Короткометражный сериал',
+    'ТВ (Короткое)': 'Короткометражный сериал',
     MOVIE: 'Фильм',
     'Фильм': 'Фильм',
     OVA: 'OVA',

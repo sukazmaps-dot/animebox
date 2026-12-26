@@ -165,7 +165,7 @@ export default function MyListPage() {
   }
 
   return (
-    <main className="tracker-page tracker-page--fluid w-full min-w-0">
+    <main className="tracker-page tracker-page--fluid w-full min-w-0" data-ab-layout="tracker">
       <header className="tracker-hero">
         <div className="tracker-hero__brand">
           <div className="tracker-hero__mark" aria-hidden="true">
@@ -173,9 +173,8 @@ export default function MyListPage() {
           </div>
 
           <div>
-            <span className="tracker-eyebrow">ANIMEBOX LIBRARY</span>
-            <h1>Мой трекер</h1>
-            <p>Твоя коллекция, статусы и прогресс — в одном месте.</p>
+            <h1 className="ab-page-title">Мой трекер</h1>
+            <p>Статусы и прогресс просмотра.</p>
           </div>
         </div>
 

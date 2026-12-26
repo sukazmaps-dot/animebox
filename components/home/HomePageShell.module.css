@@ -12,7 +12,7 @@
   color: var(--ab-ui-text);
   background: var(--home-canvas);
 }
-.shelves { position: relative; display: flex; flex-direction: column; min-width: 0; gap: 32px; padding: 24px var(--gutter) 28px; }
+.shelves { position: relative; display: flex; flex-direction: column; min-width: 0; gap: 32px; padding: 12px var(--gutter) 28px; }
 .shelves > :first-child { margin-top: 0; }
 /* Lazy personal blocks can legitimately render null. Their empty hosts must
    not remain flex items and reserve another inter-section gap. */

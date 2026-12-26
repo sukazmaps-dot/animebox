@@ -190,12 +190,12 @@ export default function SchedulePage() {
   );
 
   return (
-    <div className="schedule-page-v2">
+    <div className="schedule-page-v2" data-ab-layout="schedule">
       <header className="schedule-page-v2__heading">
         <div>
           <span className="schedule-page-v2__eyebrow">НЕДЕЛЯ В ANIMEBOX</span>
-          <h1>Расписание выхода серий</h1>
-          <p>Вся неделя перед глазами: день, время и следующая серия без переключения вкладок.</p>
+          <h1 className="ab-page-title">Расписание выхода серий</h1>
+          <p>Даты и время выхода новых серий на неделю.</p>
         </div>
 
         {!loading && !error && (
@@ -272,6 +272,7 @@ export default function SchedulePage() {
                             <div className="weekly-calendar__event-main">
                               <AnimeImage
                                 image={item.media.coverImage}
+                                malId={item.media.idMal}
                                 alt={title}
                                 englishName={
                                   item.media.title.english || item.media.title.romaji || undefined

@@ -250,11 +250,10 @@ export default function HomeWatchTogetherLobby() {
             );
           })}
         </section>
-      ) : (
+      ) : error ? null : (
         <section ref={impressionRef} className={styles.empty} aria-label="Состояние комнат">
           <span className={styles.emptyIcon} aria-hidden="true">✦</span>
           <strong>{degraded ? 'Совместные просмотры временно недоступны' : 'Сейчас нет открытых комнат'}</strong>
-          <p>Начни свою комнату и пригласи друзей — живой просмотр начинается с одного приглашения.</p>
         </section>
       )}
 

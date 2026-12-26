@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/image?url=', '/api/jikan/anime?malId=*&format=image$'],
         // Personal HTML pages use meta noindex so crawlers can read it.
         // Only technical endpoints are blocked from crawling here.
         disallow: ['/api/', '/admin/', '/supabase-test/'],

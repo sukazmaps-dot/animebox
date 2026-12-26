@@ -91,7 +91,7 @@ export default function HomeDiscoverySection() {
         aria-busy={recommendationsLoading}
       >
         <header className={heroStyles.heading}>
-          <h1 id="home-tonight-title">Что посмотреть сегодня?</h1>
+          <h1 className="ab-page-title" id="home-tonight-title">Что посмотреть сегодня?</h1>
           <Link href="/search">Весь каталог →</Link>
         </header>
 

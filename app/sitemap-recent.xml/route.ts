@@ -1,3 +1,4 @@
+import { publicArtwork } from '@/lib/anime-artwork';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 import { SITE_URL } from '@/lib/seo-config';
 import {
@@ -29,15 +30,8 @@ function validDate(value: unknown): string | null {
 }
 
 function imageTag(value: unknown) {
-  if (typeof value !== 'string' || !value.trim()) return '';
-
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:') return '';
-    return '<image:image><image:loc>' + xml(url.toString()) + '</image:loc></image:image>';
-  } catch {
-    return '';
-  }
+  const url = typeof value === 'string' ? publicArtwork(value) : null;
+  return url ? '<image:image><image:loc>' + xml(url) + '</image:loc></image:image>' : '';
 }
 
 async function loadRecentAnime(cutoff: string) {

@@ -4683,3 +4683,55 @@ body {
     transition: none !important;
   }
 }
+
+/* Public page headings. Keep scope explicit so player and profile typography
+   remain independent of the route and the CSS module loading order. */
+body h1.ab-page-title {
+  font-size: clamp(1.5rem, 2.4vw, 2rem) !important;
+  font-weight: 650 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -.03em !important;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  min-width: 0;
+}
+
+body [data-ab-layout] .ab-page-title + p {
+  max-inline-size: 65ch;
+  line-height: 1.5;
+}
+
+/* The outer page-content already supplies the horizontal gutter. */
+body .page-content [data-ab-layout] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+body .page-content [data-ab-layout="tracker"],
+body .page-content [data-ab-layout="rooms"] {
+  padding-inline: 0;
+}
+
+/* Older shell breakpoints set physical padding with !important.
+   Retain the device insets even when HomePageShell owns the inner gutter. */
+html body .page-content:has([data-ab-layout], [data-home-layout="cinematic"]) {
+  --ab-route-gutter: clamp(16px, 2.5vw, 32px);
+  padding-left: max(var(--ab-route-gutter), var(--ab-shell-safe-left, 0px), env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(var(--ab-route-gutter), var(--ab-shell-safe-right, 0px), env(safe-area-inset-right, 0px)) !important;
+}
+
+html body .page-content:has([data-home-layout="cinematic"]) {
+  --ab-route-gutter: 0px;
+}
+
+@media (max-width: 720px) {
+  html body .page-content:has([data-ab-layout="chat"]) {
+    --ab-route-gutter: 0px;
+  }
+  body [data-ab-layout="tracker"] .tracker-hero__brand > div {
+    min-width: 0;
+  }
+}

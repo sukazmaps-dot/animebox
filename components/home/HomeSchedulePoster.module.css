@@ -11,4 +11,12 @@
 }
 .poster :global(img) { width: 100%; height: 100%; object-fit: cover; }
 .image { width: 100%; height: 100%; object-fit: cover; }
-.monogram { font-size: 19px; font-weight: 700; color: var(--ab-ui-text); }
+.monogram { display: none; }
+.poster > [data-image-state="fallback"] + .monogram {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: inherit;
+  font-size: 19px; font-weight: 700; color: var(--ab-ui-text); }
