@@ -74,6 +74,11 @@ require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(
 
 (async () => {
   const {searchInstantLocalIndex}=require('../lib/search-index-server.ts');
+  const shortHits=await searchInstantLocalIndex('ab',8);
+  assert.deepEqual(shortHits,[], 'two-character local searches return before SQL');
+  assert.equal(state.reads,0,'two-character local searches do not read Supabase');
+  assert.equal(state.rpcCalls,0,'two-character local searches do not run fuzzy RPC');
+
   const hits=await searchInstantLocalIndex('добро пожаловать',8);
   assert.deepEqual(hits.map(x=>x.animeId),[13,12],
     'exact alias must outrank contains title');
